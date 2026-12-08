@@ -1,0 +1,247 @@
+<!doctype html>
+<title>Phone screen</title>
+<!-- One sharp image per size: the window and taskbar pick the size they show (icon.svg alone came out blurry). -->
+<link rel="icon" href="icon.ico" sizes="16x16 20x20 24x24 32x32 40x40 48x48 64x64 96x96 128x128 256x256">
+<style>
+  body { margin: 0; background: #111; height: 100vh; display: flex; flex-direction: column; color: #aaa; font: 16px system-ui; overflow: hidden }
+  #screen { flex: 1; min-height: 0; display: grid; place-items: center }
+  canvas { width: 100vw; height: calc(100vh - var(--bar)); object-fit: contain }
+  :root { --bar: 44px }
+  #bar { height: var(--bar); display: flex; justify-content: center; gap: 28px; align-items: center; background: #1b1b1b }
+  #bar button { all: unset; width: 44px; height: 36px; display: grid; place-items: center; border-radius: 8px; color: #ddd; cursor: pointer }
+  #bar button:hover { background: #2c2c2c } #bar button:active { background: #3a3a3a }
+  #bar svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round }
+  #bar .sep { width: 1px; height: 22px; background: #333 }
+  :fullscreen { --bar: 0px } :fullscreen #bar { display: none } :fullscreen body { background: #000 }
+  #note { position: fixed; left: 50%; bottom: calc(var(--bar) + 16px); transform: translateX(-50%); background: #2c2c2c; color: #eee; padding: 8px 14px; border-radius: 8px; pointer-events: none }
+  body.over #screen { outline: 3px dashed #6aa0ff; outline-offset: -8px }
+</style>
+<div id="screen"><p id="msg">Waiting for the phone to share its screen…</p><canvas hidden></canvas></div>
+<p id="note" hidden></p>
+<div id="bar">
+  <button data-key="back" title="Back (Esc or right-click)"><svg viewBox="0 0 20 20"><path d="M14 4 6 10l8 6z"/></svg></button>
+  <button data-key="home" title="Home (middle-click)"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6"/></svg></button>
+  <button data-key="recents" title="Recent apps"><svg viewBox="0 0 20 20"><rect x="4.5" y="4.5" width="11" height="11" rx="1.5"/></svg></button>
+  <span class="sep"></span>
+  <button data-key="voldown" title="Volume down"><svg viewBox="0 0 20 20"><path d="M3 8h3l4-3.5v11L6 12H3z"/><path d="M13 10h4"/></svg></button>
+  <button data-key="volup" title="Volume up"><svg viewBox="0 0 20 20"><path d="M3 8h3l4-3.5v11L6 12H3z"/><path d="M13 10h4M15 8v4"/></svg></button>
+  <span class="sep"></span>
+  <button id="full" title="Full screen (F11; Esc to leave)"><svg viewBox="0 0 20 20"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg></button>
+  <button id="shot" title="Save a screenshot to Downloads\Phone Bridge"><svg viewBox="0 0 20 20"><path d="M3 7h3l1.5-2h5L14 7h3v9H3z"/><circle cx="10" cy="11.5" r="2.8"/></svg></button>
+</div>
+<script>
+// Packets: [u32 len][type 0 config / 1 key / 2 delta / 3 share ended][u64 time µs][H.264 Annex-B]. Decoded by WebCodecs.
+const cv = document.querySelector('canvas'), ctx = cv.getContext('2d'), msg = document.getElementById('msg');
+let dec, cfg = null, ready = false;
+
+function makeDecoder() {
+  dec = new VideoDecoder({
+    output: f => {
+      let turned = false;
+      if (fw !== f.displayWidth || fh !== f.displayHeight) { fw = f.displayWidth; fh = f.displayHeight; crop = { x: 0, y: 0, w: fw, h: fh }; seen = null; turned = true; }
+      if (f.timestamp - scanned > 1e6 || scanned > f.timestamp) { scanned = f.timestamp; scan(f); }
+      // New phone shape (start, rotation): size the window afresh. Only the crop changed: keep its height.
+      if (cv.width !== crop.w || cv.height !== crop.h) { cv.width = crop.w; cv.height = crop.h; turned ? fit() : match(); }
+      ctx.drawImage(f, crop.x, crop.y, crop.w, crop.h, 0, 0, crop.w, crop.h); f.close(); cv.hidden = false; msg.hidden = true;
+    },
+    error: () => { ready = false; makeDecoder(); }, // start again at the next key frame
+  });
+}
+
+// Black bars the phone itself adds around a video (a 16:9 film on a 20:9 phone) are cut off, so the
+// window and full screen show the film, not the bars. Checked once a second on a small copy of the
+// frame; bars must be featureless, the same on both sides, and the same two checks in a row. Cutting
+// a featureless strip hides nothing. Something lasting in a bar (leaving the film) shows the whole screen again.
+let fw = 0, fh = 0, crop = { x: 0, y: 0, w: 0, h: 0 }, scanned = -1e9, seen = null, stable = 0;
+const small = new OffscreenCanvas(160, 90), sctx = small.getContext('2d', { willReadFrequently: true });
+function scan(f) {
+  const W = 160, H = Math.max(2, Math.round(160 * fh / fw));
+  if (small.height !== H) small.height = H;
+  sctx.drawImage(f, 0, 0, W, H);
+  // A bar is featureless: black, or the soft colour glow YouTube's ambient mode paints there. A line
+  // of the picture is content once it has a few real edges (neighbouring samples clearly different).
+  const px = sctx.getImageData(0, 0, W, H).data;
+  const step = (i, j) => Math.abs(px[i] - px[j]) + Math.abs(px[i + 1] - px[j + 1]) + Math.abs(px[i + 2] - px[j + 2]) > 36;
+  const col = x => { let n = 0; for (let y = 1; y < H; y++) if (step((y * W + x) * 4, ((y - 1) * W + x) * 4) && ++n > 2) return true; return false; };
+  const row = y => { let n = 0; for (let x = 1; x < W; x++) if (step((y * W + x) * 4, (y * W + x - 1) * 4) && ++n > 2) return true; return false; };
+  let l = 0, r = W - 1, t = 0, b = H - 1;
+  while (l < r && !col(l)) l++;
+  while (r > l && !col(r)) r--;
+  while (t < b && !row(t)) t++;
+  while (b > t && !row(b)) b--;
+  if (r - l < W / 4 || b - t < H / 4) return; // (almost) nothing on screen: keep what we have
+  // Both sides equal (within 2 of 160 px) and at least 2% wide, else no bars on that axis.
+  const side = (a, z, n) => Math.abs(a - (n - 1 - z)) <= 2 && Math.min(a, n - 1 - z) >= n * 0.02 ? Math.min(a, n - 1 - z) : 0;
+  const bx = side(l, r, W), by = side(t, b, H);
+  // Back to full-size pixels, a little inside the bar edge, even numbers for the decoder's sake.
+  const sx = Math.ceil(bx * fw / W / 2 + 1) * 2 * (bx > 0), sy = Math.ceil(by * fh / H / 2 + 1) * 2 * (by > 0);
+  const next = { x: sx, y: sy, w: fw - 2 * sx, h: fh - 2 * sy };
+  const same = (a, b) => a && Math.abs(a.x - b.x) <= fw / 80 && Math.abs(a.y - b.y) <= fh / 80;
+  stable = same(seen, next) ? stable + 1 : 0;
+  seen = next;
+  // Cropping in waits 2 checks; widening waits 4, so a tap's player controls (gone in ~3 s) don't make it jump.
+  const wider = next.x < crop.x || next.y < crop.y;
+  if (!same(crop, next) && stable >= (wider ? 3 : 1)) crop = next;
+}
+
+// Size the (app-mode) window to the phone's shape, as large as fits in 90% of the screen; again when
+// the phone turns (the stream then starts over at the new size).
+function fit() {
+  if (document.fullscreenElement) return;
+  const bar = document.getElementById('bar').offsetHeight;
+  let h = Math.round(screen.availHeight * 0.9) - bar, w = Math.round(h * cv.width / cv.height);
+  const maxW = Math.round(screen.availWidth * 0.9);
+  if (w > maxW) { w = maxW; h = Math.round(w * cv.height / cv.width); }
+  try { window.resizeTo(w + outerWidth - innerWidth, h + bar + outerHeight - innerHeight); } catch (e) { return; /* a normal tab can't resize: fine */ }
+  setTimeout(match, 250); // Windows may not give the full height asked for (taskbar, screen edge)
+}
+
+// Window width to the picture's shape at the window's current height.
+function match() {
+  if (document.fullscreenElement || innerHeight < 200) return; // mid-switch: sizes aren't real yet
+  const gotH = innerHeight - document.getElementById('bar').offsetHeight, wantW = Math.round(gotH * cv.width / cv.height);
+  if (Math.abs(innerWidth - wantW) > 4) try { window.resizeBy(wantW - innerWidth, 0); } catch (e) {}
+}
+
+// codec string from the SPS (NAL type 7): avc1.PPCCLL
+function codecOf(c) {
+  for (let i = 0; i + 6 < c.length; i++)
+    if (c[i] === 0 && c[i + 1] === 0 && c[i + 2] === 1 && (c[i + 3] & 31) === 7)
+      return 'avc1.' + [c[i + 4], c[i + 5], c[i + 6]].map(x => x.toString(16).padStart(2, '0')).join('');
+  return 'avc1.42e01f';
+}
+
+function handle(p) {
+  const type = p[0], ts = Number(new DataView(p.buffer, p.byteOffset + 1, 8).getBigUint64(0)), d = p.subarray(9);
+  if (type === 3) { close(); cv.hidden = true; msg.hidden = false; msg.textContent = 'The phone stopped sharing.'; return; } // a normal tab may refuse close()
+  if (type === 0) { cfg = d.slice(); ready = false; return; }
+  if (type === 1 && cfg) {
+    if (!ready) { dec.configure({ codec: codecOf(cfg), optimizeForLatency: true }); ready = true; }
+    const k = new Uint8Array(cfg.length + d.length); k.set(cfg); k.set(d, cfg.length); // key frames carry SPS/PPS
+    dec.decode(new EncodedVideoChunk({ type: 'key', timestamp: ts, data: k }));
+  } else if (type === 2 && ready && dec.decodeQueueSize < 30) {
+    dec.decode(new EncodedVideoChunk({ type: 'delta', timestamp: ts, data: d }));
+  } else if (type === 2) ready = false; // too far behind: wait for the next key frame
+}
+
+async function run() {
+  if (!('VideoDecoder' in window)) { msg.textContent = 'This browser cannot decode H.264 (needs WebCodecs: Edge or Chrome).'; return; }
+  makeDecoder();
+  const r = (await fetch('stream264')).body.getReader();
+  let buf = new Uint8Array(0);
+  for (;;) {
+    const { value, done } = await r.read();
+    if (done) break;
+    const b = new Uint8Array(buf.length + value.length); b.set(buf); b.set(value, buf.length); buf = b;
+    while (buf.length >= 4) {
+      const n = new DataView(buf.buffer, buf.byteOffset).getUint32(0);
+      if (buf.length < 4 + n) break;
+      handle(buf.slice(4, 4 + n));
+      buf = buf.subarray(4 + n);
+    }
+  }
+}
+// Control: mouse and keyboard → lines for the phone (see _shared/protocol.md). Sent in order, one
+// request at a time; whatever piles up meanwhile goes in the next request.
+let queue = [], sending = false;
+function send(l) { queue.push(l); if (!sending) flush(); }
+async function flush() {
+  sending = true;
+  while (queue.length) { const b = queue.splice(0).join('\n'); try { await fetch('input', { method: 'POST', body: b }); } catch (e) {} }
+  sending = false;
+}
+// Pointer position as 0..1 of the phone screen (the canvas letterboxes it with object-fit: contain,
+// and may show only the cropped middle of the screen).
+function at(e) {
+  const r = cv.getBoundingClientRect(), s = Math.min(r.width / cv.width, r.height / cv.height);
+  const cx = (e.clientX - r.left - (r.width - cv.width * s) / 2) / s, cy = (e.clientY - r.top - (r.height - cv.height * s) / 2) / s;
+  const x = (crop.x + cx) / (fw || cv.width), y = (crop.y + cy) / (fh || cv.height);
+  return x.toFixed(4) + ' ' + y.toFixed(4);
+}
+let held = false, lastMove = 0;
+cv.addEventListener('pointerdown', e => {
+  if (e.button === 1) { send('key home'); e.preventDefault(); return; }
+  if (e.button !== 0) return;
+  held = true; cv.setPointerCapture(e.pointerId); send('down ' + at(e));
+});
+cv.addEventListener('pointermove', e => {
+  if (!held || e.timeStamp - lastMove < 16) return;
+  lastMove = e.timeStamp; send('move ' + at(e));
+});
+cv.addEventListener('pointerup', e => { if (held) { held = false; send('up ' + at(e)); } });
+cv.addEventListener('contextmenu', e => { e.preventDefault(); send('key back'); });
+let wheel = 0, wheelAt = null;
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (!wheel) setTimeout(() => { send('scroll ' + wheelAt + ' ' + Math.max(-0.6, Math.min(0.6, wheel)).toFixed(3)); wheel = 0; }, 60);
+  wheel += e.deltaY / 800; wheelAt = at(e); // one notch ≈ 1/8 of the screen
+}, { passive: false });
+const keys = { Escape: 'back', Enter: 'enter', Backspace: 'backspace', Delete: 'delete', ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Tab: 'tab', Home: 'home' };
+const ctrlKeys = { a: 'selectall', c: 'copy', x: 'cut' }; // Ctrl+V arrives as a paste event below
+addEventListener('keydown', e => {
+  if (e.metaKey || e.altKey) return;
+  if (e.key === 'Escape' && document.fullscreenElement) return; // leaves full screen, not "back" on the phone
+  if (e.ctrlKey) { if (!ctrlKeys[e.key.toLowerCase()]) return; send('key ' + ctrlKeys[e.key.toLowerCase()]); e.preventDefault(); return; }
+  if (e.shiftKey && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) send('key shift-' + keys[e.key]);
+  else if (keys[e.key]) send('key ' + keys[e.key]);
+  else if (e.key.length === 1) send('text ' + e.key);
+  else return;
+  e.preventDefault();
+});
+addEventListener('paste', e => {
+  const t = e.clipboardData.getData('text');
+  t.split(/\r?\n/).forEach((l, i) => { if (i) send('key enter'); if (l) send('text ' + l); });
+});
+
+// Button bar: the phone's navigation keys, and a screenshot of the current frame saved on the laptop.
+for (const b of document.querySelectorAll('#bar button')) b.addEventListener('mousedown', e => e.preventDefault()); // keep typing going to the phone
+for (const b of document.querySelectorAll('#bar [data-key]')) b.addEventListener('click', () => send('key ' + b.dataset.key));
+document.getElementById('shot').addEventListener('click', () => {
+  if (cv.hidden) return;
+  const t = new Date(), p = n => String(n).padStart(2, '0');
+  const name = `Phone screenshot ${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())} ${p(t.getHours())}${p(t.getMinutes())}${p(t.getSeconds())}.png`;
+  cv.toBlob(b => fetch('shot?name=' + encodeURIComponent(name), { method: 'POST', body: b }), 'image/png');
+});
+
+// Files dropped on the window go to the phone (Downloads › Phone Bridge), like "Send to my phone".
+const note = document.getElementById('note');
+let noteTimer;
+function say(t) { note.textContent = t; note.hidden = false; clearTimeout(noteTimer); noteTimer = setTimeout(() => note.hidden = true, 4000); }
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('over'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('over'); });
+addEventListener('drop', async e => {
+  e.preventDefault(); document.body.classList.remove('over');
+  const files = [...e.dataTransfer.items].filter(i => i.kind === 'file' && !i.webkitGetAsEntry()?.isDirectory).map(i => i.getAsFile());
+  const dirs = e.dataTransfer.items.length - files.length;
+  if (!files.length) { say(dirs ? `Folders can't be dropped here: use "Send to my phone" in Explorer.` : 'Nothing to send.'); return; }
+  let ok = 0;
+  for (const [i, f] of files.entries()) {
+    say(`Sending ${i + 1} of ${files.length}: ${f.name}`);
+    try { if ((await fetch('drop?name=' + encodeURIComponent(f.name), { method: 'POST', body: f })).ok) ok++; } catch (err) {}
+  }
+  say(ok === files.length ? `${ok} file${ok > 1 ? 's' : ''} on the way to the phone` : `${files.length - ok} of ${files.length} could not be sent`);
+});
+
+// Full screen for films: the bar hides; Esc (or F11) leaves and the window keeps the phone's shape.
+// The window's size before full screen, put back after: measuring during the switch gave a tiny window.
+let before = null;
+function full() {
+  if (document.fullscreenElement) return document.exitFullscreen();
+  before = [outerWidth, outerHeight];
+  document.documentElement.requestFullscreen().catch(() => {});
+}
+document.getElementById('full').addEventListener('click', full);
+addEventListener('keydown', e => { if (e.key === 'F11') { e.preventDefault(); e.stopImmediatePropagation(); full(); } }, true);
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) return say('Press Esc to leave full screen');
+  const b = before; before = null;
+  setTimeout(() => {
+    if (!b) return fit();
+    try { resizeTo(b[0], b[1]); } catch (e) {}
+    setTimeout(match, 250); // the crop may have changed while in full screen
+  }, 300);
+});
+
+run().catch(e => { msg.hidden = false; msg.textContent = 'Viewer stopped: ' + e; });
+</script>
+</body>

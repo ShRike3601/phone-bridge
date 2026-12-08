@@ -1,0 +1,127 @@
+//! The Phone Bridge window on the laptop (Start menu, tray): status, paired phones, shared folders
+//! and settings. Served on the loopback viewer port behind its per-run secret, like the screen
+//! viewer, so only this laptop's user can open it; it changes the same files the CLI does.
+
+use axum::{
+    http::StatusCode,
+    response::{Html, IntoResponse, Response},
+    routing::{get, post},
+    Json, Router,
+};
+use serde_json::json;
+
+use crate::{load_devices, save_devices, Config};
+
+pub fn routes() -> Router {
+    Router::new()
+        .route("/app", get(|| async { Html(include_str!("panel.html")) }))
+        .route("/api/state", get(state))
+        .route("/api/pause", post(|on: String| async move { set_pause(on == "1") }))
+        .route("/api/autostart", post(autostart))
+        .route("/api/btaudio", post(|on: String| async move { tokio::task::spawn_blocking(move || crate::btaudio::set_enabled(on == "1")).await.ok(); StatusCode::NO_CONTENT }))
+        .route("/api/btaudio/connect", post(|| async { Json(tokio::task::spawn_blocking(crate::btaudio::open_all).await.unwrap_or(0)) }))
+        .route("/api/tailscale", post(|on: String| async move {
+            match tokio::task::spawn_blocking(move || crate::tailscale::set_managed(on == "1")).await {
+                Ok(Ok(())) => StatusCode::NO_CONTENT.into_response(),
+                Ok(Err(e)) => (StatusCode::FORBIDDEN, e).into_response(),
+                Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+            }
+        }))
+        .route("/api/tailscale/now", post(|| async { tokio::task::spawn_blocking(crate::tailscale::turn_on_now).await.ok(); StatusCode::NO_CONTENT }))
+        .route("/api/phone/target", post(target))
+        .route("/api/phone/remove", post(remove))
+        .route("/api/pair", post(pair))
+        .route("/api/folders/add", post(add_folder))
+        .route("/api/folders/remove", post(remove_folder))
+        .route("/api/view", post(|| async { crate::open_viewer().map(|_| StatusCode::NO_CONTENT).map_err(|_| StatusCode::NOT_FOUND) }))
+        .route("/api/quit", post(|| async {
+            crate::log("quit from the window");
+            crate::tailscale::stop_now();
+            std::process::exit(0);
+            #[allow(unreachable_code)]
+            StatusCode::NO_CONTENT
+        }))
+}
+
+async fn state() -> Json<serde_json::Value> {
+    let target = crate::send_target();
+    let phones: Vec<_> = load_devices()
+        .into_iter()
+        .map(|d| json!({ "name": d.name, "pairedAt": d.paired_at, "getsFiles": target.as_deref() == Some(&d.token_hash) }))
+        .collect();
+    let roots: Vec<_> = Config::load().map(|c| c.roots).unwrap_or_default().into_iter().map(|r| json!({ "path": r, "found": r.is_dir() })).collect();
+    let laptop = crate::desk::info().await.0["name"].clone();
+    Json(json!({
+        "laptop": laptop,
+        "connected": crate::tray::status(), // "<phone> connected over <link>"
+        "paused": *crate::paused().borrow(),
+        "sharing": crate::screen::sharing(),
+        "autostart": crate::autostart(),
+        "btAudio": crate::btaudio::enabled(),
+        "tailscale": { "installed": crate::tailscale::installed(), "onDemand": crate::tailscale::managed(), "running": tokio::task::spawn_blocking(crate::tailscale::running).await.unwrap_or(false) },
+        "wifiDirect": crate::wifidirect::creds().map(|c| c.ssid).unwrap_or_default(),
+        "phones": phones,
+        "roots": roots,
+        "version": env!("CARGO_PKG_VERSION"),
+    }))
+}
+
+fn set_pause(on: bool) -> StatusCode {
+    crate::paused().send_replace(on);
+    crate::tailscale::apply();
+    crate::log(if on { "paused from the window" } else { "resumed from the window" });
+    crate::tray::refresh();
+    StatusCode::NO_CONTENT
+}
+
+async fn autostart(on: String) -> StatusCode {
+    let Ok(exe) = std::env::current_exe() else { return StatusCode::INTERNAL_SERVER_ERROR };
+    if crate::set_autostart(on == "1", &exe) { StatusCode::NO_CONTENT } else { StatusCode::INTERNAL_SERVER_ERROR }
+}
+
+/// Picks the phone that gets "Send to my phone" files (as `phone-bridge send-to`).
+async fn target(name: String) -> StatusCode {
+    let mut d = load_devices();
+    if !d.iter().any(|x| x.name == name) {
+        return StatusCode::NOT_FOUND;
+    }
+    d.iter_mut().for_each(|x| x.send_to = x.name == name);
+    if save_devices(&d).is_ok() { StatusCode::NO_CONTENT } else { StatusCode::INTERNAL_SERVER_ERROR }
+}
+
+/// Unpairs a phone (as `phone-bridge revoke`): its key stops working at its next request.
+async fn remove(name: String) -> StatusCode {
+    let mut d = load_devices();
+    let before = d.len();
+    d.retain(|x| x.name != name);
+    if d.len() == before {
+        return StatusCode::NOT_FOUND;
+    }
+    crate::log("phone unpaired from the window");
+    crate::wifidirect::forget();
+    if save_devices(&d).is_ok() { StatusCode::NO_CONTENT } else { StatusCode::INTERNAL_SERVER_ERROR }
+}
+
+async fn pair() -> Response {
+    match crate::new_pairing() {
+        Ok((_, svg)) => Json(json!({ "svg": svg, "seconds": crate::PAIR_SECONDS })).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+    }
+}
+
+/// Windows' folder picker, then the folder joins the ones the phone can see.
+async fn add_folder() -> StatusCode {
+    let Some(p) = crate::tray::pick_folder().await else { return StatusCode::NO_CONTENT }; // cancelled
+    let Ok(mut c) = Config::load() else { return StatusCode::INTERNAL_SERVER_ERROR };
+    let p = std::path::PathBuf::from(p);
+    if !c.roots.contains(&p) {
+        c.roots.push(p);
+    }
+    if c.save().is_ok() { StatusCode::NO_CONTENT } else { StatusCode::INTERNAL_SERVER_ERROR }
+}
+
+async fn remove_folder(path: String) -> StatusCode {
+    let Ok(mut c) = Config::load() else { return StatusCode::INTERNAL_SERVER_ERROR };
+    c.roots.retain(|r| r.as_os_str() != path.as_str());
+    if c.save().is_ok() { StatusCode::NO_CONTENT } else { StatusCode::INTERNAL_SERVER_ERROR }
+}

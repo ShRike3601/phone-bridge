@@ -1,0 +1,30 @@
+[package]
+name = "phone-bridge"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+tokio = { version = "1", features = ["rt", "macros", "fs", "net", "sync", "io-util", "time"] }
+bytes = "1"
+futures-util = "0.3"
+axum = "0.7"
+axum-server = { version = "0.7", features = ["tls-rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "logging"] }
+rcgen = { version = "0.13", default-features = false, features = ["crypto", "ring"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["fs"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+rand = "0.8"
+base64 = "0.22"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+mdns-sd = "0.13"
+if-addrs = "0.13"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "bmp"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_UI_Shell"] }
+windows = { version = "0.62", features = ["Devices_WiFiDirect", "Devices_Enumeration", "Security_Credentials", "Foundation", "Foundation_Collections", "Media_Audio", "UI_Notifications", "Data_Xml_Dom", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_Graphics_Gdi", "ApplicationModel", "ApplicationModel_Activation"] } # Wi-Fi Direct group, Bluetooth audio sink (WinRT); tray icon (Win32); phone-notification toasts
+trash = "5" # delete = move to Recycle Bin, never permanent
+
+[profile.release]
+strip = true

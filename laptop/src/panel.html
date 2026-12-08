@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Phone Bridge</title>
+<link rel="icon" href="icon.ico" sizes="16x16 20x20 24x24 32x32 40x40 48x48 64x64 96x96 128x128 256x256">
+<meta name="color-scheme" content="light dark">
+<style>
+  /* Same palette as the phone app (android res/values*/colors.xml). */
+  :root {
+    --bg: #F3F5FA; --card: #FFFFFF; --text: #14171C; --sub: #5C6370; --line: #E3E6EC;
+    --accent: #1E5EFF; --on-accent: #FFFFFF; --hero: #E4EBFF; --good: #16823B; --good-bg: #DDF3E5;
+    --danger: #C62828; --danger-bg: #FBE4E4; --hover: rgba(20, 23, 28, .05); --shadow: 0 1px 2px rgba(20, 23, 28, .06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0F1115; --card: #1B1E24; --text: #ECEEF2; --sub: #9AA1AD; --line: #2A2E36;
+      --accent: #86A8FF; --on-accent: #0B1A40; --hero: #1A2547; --good: #6FD99A; --good-bg: #17331F;
+      --danger: #FF8A80; --danger-bg: #3A1D1D; --hover: rgba(255, 255, 255, .06); --shadow: none;
+    }
+  }
+  * { box-sizing: border-box }
+  [hidden] { display: none !important }
+  html, body { height: 100% }
+  body { margin: 0; display: flex; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased }
+  button, input { font: inherit; color: inherit }
+  svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none }
+
+  nav { width: 232px; flex: none; padding: 20px 12px; display: flex; flex-direction: column; gap: 2px }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 4px 12px 20px; font-size: 15px; font-weight: 600 }
+  .brand img { width: 28px; height: 28px }
+  nav a { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 8px; color: var(--text); text-decoration: none; position: relative }
+  nav a:hover { background: var(--hover) }
+  nav a.on { background: var(--card); box-shadow: var(--shadow); font-weight: 600 }
+  nav a.on::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--accent) }
+  nav .grow { flex: 1 }
+  nav .ver { padding: 0 12px; color: var(--sub); font-size: 12px }
+
+  main { flex: 1; overflow-y: auto; padding: 28px 40px 48px }
+  .page { max-width: 760px; margin: 0 auto; display: none }
+  .page.on { display: block }
+  h1 { font-size: 26px; font-weight: 600; margin: 0 0 20px; letter-spacing: -.2px }
+  h2 { font-size: 14px; font-weight: 600; margin: 28px 0 8px }
+  p.lead { color: var(--sub); margin: -12px 0 20px }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow) }
+  .rows > .row + .row { border-top: 1px solid var(--line) }
+  .row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; min-height: 64px }
+  .row .grow { flex: 1; min-width: 0 }
+  .row .t { font-weight: 600 }
+  .row .s { color: var(--sub); font-size: 13px }
+  .row .s.path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .tile { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--hero); color: var(--accent); flex: none }
+
+  .hero { display: flex; align-items: center; gap: 20px; padding: 24px; background: var(--hero); border: none }
+  .hero .ph { width: 56px; height: 56px; border-radius: 16px; background: var(--card); display: grid; place-items: center; color: var(--accent) }
+  .hero .ph svg { width: 28px; height: 28px }
+  .hero .t { font-size: 18px; font-weight: 600 }
+  .hero .s { color: var(--sub) }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; background: var(--card); color: var(--sub) }
+  .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor }
+  .pill.good { background: var(--good-bg); color: var(--good) }
+
+  .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px }
+  .action { all: unset; box-sizing: border-box; cursor: pointer; padding: 16px; display: flex; flex-direction: column; gap: 10px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow) }
+  .action:hover { border-color: var(--accent) }
+  .action:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+  .action[aria-disabled="true"] { cursor: default; opacity: .55 }
+  .action[aria-disabled="true"]:hover { border-color: var(--line) }
+  .action .t { font-weight: 600 }
+  .action .s { color: var(--sub); font-size: 13px }
+
+  .btn { cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); font-weight: 600; white-space: nowrap }
+  .btn:hover { background: var(--hover) }
+  .btn svg { width: 16px; height: 16px }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent) }
+  .btn.primary:hover { filter: brightness(1.08) }
+  .btn.danger { color: var(--danger) }
+  .btn.danger:hover { background: var(--danger-bg) }
+  .icon-btn { cursor: pointer; border: none; background: none; width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; color: var(--sub) }
+  .icon-btn:hover { background: var(--hover); color: var(--danger) }
+  .badge { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--hero); color: var(--accent) }
+  .badge.warn { background: var(--danger-bg); color: var(--danger) }
+  .bar { display: flex; justify-content: space-between; align-items: center; margin: 28px 0 8px }
+  .bar h2 { margin: 0 }
+  .empty { padding: 28px 16px; text-align: center; color: var(--sub) }
+
+  /* Switch: a real checkbox, so keyboard and screen readers work. */
+  .switch { position: relative; width: 40px; height: 20px; flex: none }
+  .switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer }
+  .switch span { position: absolute; inset: 0; border-radius: 99px; border: 1px solid var(--sub); transition: background .15s, border-color .15s; pointer-events: none }
+  .switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--sub); transition: transform .15s }
+  .switch input:checked + span { background: var(--accent); border-color: var(--accent) }
+  .switch input:checked + span::after { transform: translateX(20px); background: var(--on-accent) }
+  .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px }
+
+  dialog { border: none; border-radius: 14px; padding: 0; background: var(--card); color: var(--text); width: 440px; box-shadow: 0 20px 60px rgba(0, 0, 0, .3) }
+  dialog::backdrop { background: rgba(0, 0, 0, .4) }
+  .dlg { padding: 24px }
+  .dlg h3 { margin: 0 0 6px; font-size: 18px }
+  .dlg p { margin: 0 0 16px; color: var(--sub) }
+  .dlg .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px }
+  .qr { display: grid; place-items: center; background: #fff; border-radius: 12px; padding: 12px; min-height: 280px }
+  .qr svg { width: 256px; height: 256px; stroke: none }
+  .steps { margin: 16px 0 0; padding-left: 20px; color: var(--sub) }
+  .done { display: grid; place-items: center; gap: 10px; padding: 24px 0; text-align: center }
+  .done .tile { width: 56px; height: 56px; border-radius: 50%; background: var(--good-bg); color: var(--good) }
+
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; transition: .2s; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px; pointer-events: none; z-index: 9 }
+  #toast.on { opacity: 1; transform: translate(-50%, 0) }
+  #drop { position: fixed; inset: 12px; border: 2px dashed var(--accent); border-radius: 16px; background: color-mix(in srgb, var(--bg) 85%, transparent); display: none; place-items: center; font-size: 18px; font-weight: 600; color: var(--accent); z-index: 8 }
+  body.over #drop { display: grid }
+</style>
+
+<nav aria-label="Sections">
+  <div class="brand"><img src="icon.svg" alt="">Phone Bridge</div>
+  <a href="#home" data-page="home"><svg viewBox="0 0 20 20"><path d="M3 9.5 10 4l7 5.5V16a1 1 0 0 1-1 1h-4v-4H8v4H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+  <a href="#phones" data-page="phones"><svg viewBox="0 0 20 20"><rect x="5.5" y="2.5" width="9" height="15" rx="2"/><path d="M9 14.5h2"/></svg>Phones</a>
+  <a href="#folders" data-page="folders"><svg viewBox="0 0 20 20"><path d="M2.5 6a1.5 1.5 0 0 1 1.5-1.5h3.5l2 2H16A1.5 1.5 0 0 1 17.5 8v6.5A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5z"/></svg>Shared folders</a>
+  <a href="#settings" data-page="settings"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.5"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/></svg>Settings</a>
+  <div class="grow"></div>
+  <div class="ver" id="ver"></div>
+</nav>
+
+<main>
+  <section class="page" id="home" aria-labelledby="home-h">
+    <h1 id="home-h">Home</h1>
+    <div class="card hero">
+      <div class="ph"><svg viewBox="0 0 20 20"><rect x="5.5" y="2.5" width="9" height="15" rx="2"/><path d="M9 14.5h2"/></svg></div>
+      <div style="flex:1;min-width:0">
+        <div class="t" id="status-t">…</div>
+        <div class="s" id="status-s"></div>
+      </div>
+      <span class="pill" id="status-pill">…</span>
+    </div>
+
+    <div class="actions">
+      <button class="action" id="act-send">
+        <span class="tile"><svg viewBox="0 0 20 20"><path d="M10 13V3M6 7l4-4 4 4M4 13v2.5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5V13"/></svg></span>
+        <span class="t">Send files</span><span class="s">Or drop them on this window</span>
+      </button>
+      <button class="action" id="act-screen">
+        <span class="tile"><svg viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="10" rx="1.5"/><path d="M7 17h6M10 13.5V17"/></svg></span>
+        <span class="t">Phone screen</span><span class="s" id="act-screen-s"></span>
+      </button>
+      <button class="action" id="act-ring">
+        <span class="tile"><svg viewBox="0 0 20 20"><path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 1.5h-13zM8.5 17.5h3"/></svg></span>
+        <span class="t">Find my phone</span><span class="s">Rings even on silent</span>
+      </button>
+    </div>
+    <input type="file" id="files" multiple hidden>
+
+    <h2>This laptop</h2>
+    <div class="card rows">
+      <div class="row">
+        <span class="tile"><svg viewBox="0 0 20 20"><rect x="3.5" y="4" width="13" height="9" rx="1.5"/><path d="M2 16h16"/></svg></span>
+        <div class="grow"><div class="t" id="laptop">…</div><div class="s">Phones reach it over the cable, Wi-Fi, Wi-Fi Direct or Tailscale, always encrypted</div></div>
+      </div>
+      <div class="row">
+        <span class="tile"><svg viewBox="0 0 20 20"><rect x="5" y="3.5" width="3" height="13" rx="1"/><rect x="12" y="3.5" width="3" height="13" rx="1"/></svg></span>
+        <div class="grow"><div class="t">Pause Phone Bridge</div><div class="s">Phones can't connect until you turn this off</div></div>
+        <label class="switch"><input type="checkbox" id="pause" aria-label="Pause Phone Bridge"><span></span></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="page" id="phones" aria-labelledby="phones-h">
+    <h1 id="phones-h">Phones</h1>
+    <p class="lead">Paired phones can browse your shared folders and send files here. Remove a phone to lock it out.</p>
+    <div class="bar"><h2>Paired phones</h2><button class="btn primary" id="pair-btn"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg>Pair a phone</button></div>
+    <div class="card rows" id="phone-list"></div>
+  </section>
+
+  <section class="page" id="folders" aria-labelledby="folders-h">
+    <h1 id="folders-h">Shared folders</h1>
+    <p class="lead">Your phone can open and save files only in these folders and the folders inside them. Nothing else on this laptop is visible to it.</p>
+    <div class="bar"><h2>Folders</h2><button class="btn primary" id="add-folder"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg>Add folder</button></div>
+    <div class="card rows" id="folder-list"></div>
+  </section>
+
+  <section class="page" id="settings" aria-labelledby="settings-h">
+    <h1 id="settings-h">Settings</h1>
+    <div class="card rows">
+      <div class="row">
+        <span class="tile"><svg viewBox="0 0 20 20"><path d="M10 3v7M6.2 5.5a6 6 0 1 0 7.6 0"/></svg></span>
+        <div class="grow"><div class="t">Start when I sign in</div><div class="s">Runs quietly in the background, with an icon in the taskbar corner</div></div>
+        <label class="switch"><input type="checkbox" id="autostart" aria-label="Start when I sign in"><span></span></label>
+      </div>
+      <div class="row">
+        <span class="tile"><svg viewBox="0 0 20 20"><path d="M3 8h3l4-3.5v11L6 12H3z"/><path d="M13.5 7.5a3.5 3.5 0 0 1 0 5M15.5 5.5a6.5 6.5 0 0 1 0 9"/></svg></span>
+        <div class="grow"><div class="t">Play phone audio on this laptop</div><div class="s">After pairing the phone in Windows Bluetooth settings, pick this laptop in the phone's Media output</div></div>
+        <button class="btn" id="bt-now">Connect now</button>
+        <label class="switch"><input type="checkbox" id="bt" aria-label="Play phone audio on this laptop"><span></span></label>
+      </div>
+    </div>
+
+    <h2>Connections</h2>
+    <div class="card rows">
+      <div class="row"><span class="tile"><svg viewBox="0 0 20 20"><path d="M10 2.5v11M7 5.5l3-3 3 3M6 9v2.5l4 2 4-2V9M10 13.5v4"/></svg></span><div class="grow"><div class="t">USB cable</div><div class="s">Fastest. Used whenever the cable is plugged in</div></div></div>
+      <div class="row"><span class="tile"><svg viewBox="0 0 20 20"><circle cx="5" cy="10" r="2"/><circle cx="15" cy="10" r="2"/><path d="M7 10h6"/></svg></span><div class="grow"><div class="t">Wi-Fi Direct</div><div class="s" id="wd">Phone to laptop with no router</div></div></div>
+      <div class="row"><span class="tile"><svg viewBox="0 0 20 20"><path d="M2.5 8a11 11 0 0 1 15 0M5 11a7.5 7.5 0 0 1 10 0M7.5 14a3.5 3.5 0 0 1 5 0"/></svg></span><div class="grow"><div class="t">Wi-Fi</div><div class="s">When both are on the same Wi-Fi network</div></div></div>
+      <div class="row"><span class="tile"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M2.5 10h15M10 2.5c2.2 2.2 2.2 12.8 0 15M10 2.5c-2.2 2.2-2.2 12.8 0 15"/></svg></span><div class="grow"><div class="t">Tailscale only when away</div><div class="s" id="ts-s">Reaches the laptop from anywhere, like mobile data</div></div>
+        <button class="btn" id="ts-now" hidden>Turn on now</button>
+        <label class="switch" id="ts-switch"><input type="checkbox" id="ts" aria-label="Tailscale only when away"><span></span></label></div>
+    </div>
+
+    <h2>Phone Bridge</h2>
+    <div class="card rows">
+      <div class="row">
+        <span class="tile"><svg viewBox="0 0 20 20"><path d="M10 2.5v7M5.6 5.6a6.2 6.2 0 1 0 8.8 0"/></svg></span>
+        <div class="grow"><div class="t">Quit</div><div class="s">Phones can't connect until you open Phone Bridge from the Start menu again</div></div>
+        <button class="btn danger" id="quit">Quit Phone Bridge</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="pair-dlg" aria-labelledby="pair-h">
+  <div class="dlg" id="pair-body"></div>
+</dialog>
+<dialog id="confirm-dlg" aria-labelledby="confirm-h">
+  <div class="dlg">
+    <h3 id="confirm-h"></h3><p id="confirm-p"></p>
+    <div class="foot"><button class="btn" value="no" id="confirm-no">Cancel</button><button class="btn primary" id="confirm-yes"></button></div>
+  </div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="drop">Drop files to send them to your phone</div>
+
+<script>
+const $ = id => document.getElementById(id);
+// Phone names and folder paths come from outside this page: always inserted as text, never as HTML.
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const icon = d => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 20 20'); s.innerHTML = d; return s; };
+const ICONS = {
+  phone: '<rect x="5.5" y="2.5" width="9" height="15" rx="2"/><path d="M9 14.5h2"/>',
+  folder: '<path d="M2.5 6a1.5 1.5 0 0 1 1.5-1.5h3.5l2 2H16A1.5 1.5 0 0 1 17.5 8v6.5A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5z"/>',
+  remove: '<path d="M5 5l10 10M15 5 5 15"/>',
+  check: '<path d="M5 10.5 8.5 14 15 6.5"/>',
+};
+
+let toastTimer;
+function toast(t) { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('on'), 3200); }
+async function api(path, body) {
+  const r = await fetch('api/' + path, { method: body === undefined ? 'GET' : 'POST', body: body === undefined ? undefined : String(body) });
+  if (!r.ok) throw new Error(r.status === 404 ? 'not found' : 'failed');
+  return r.headers.get('content-type')?.includes('json') ? r.json() : null;
+}
+function confirmBox(title, text, yes) {
+  $('confirm-h').textContent = title; $('confirm-p').textContent = text; $('confirm-yes').textContent = yes;
+  $('confirm-dlg').showModal();
+  return new Promise(ok => {
+    $('confirm-yes').onclick = () => { $('confirm-dlg').close(); ok(true); };
+    $('confirm-no').onclick = () => { $('confirm-dlg').close(); ok(false); };
+    $('confirm-dlg').onclose = () => ok(false);
+  });
+}
+const day = s => new Date(s * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
+// ---- sections ----
+function show() {
+  const want = location.hash.slice(1) || 'home';
+  const page = want === 'pair' ? 'phones' : want;
+  for (const p of document.querySelectorAll('.page')) p.classList.toggle('on', p.id === page);
+  for (const a of document.querySelectorAll('nav a')) a.classList.toggle('on', a.dataset.page === page), a.toggleAttribute('aria-current', a.dataset.page === page);
+  if (want === 'pair') { history.replaceState(null, '', '#phones'); pair(); }
+}
+addEventListener('hashchange', show);
+
+// ---- state ----
+let S = null;
+async function load() {
+  try { S = await api('state'); } catch (e) { return; }
+  $('ver').textContent = 'Version ' + S.version;
+  $('laptop').textContent = S.laptop || 'This laptop';
+  $('wd').textContent = 'Phone to laptop with no router; used first when the laptop is near' + (S.wifiDirect ? ' · network ' + S.wifiDirect : '');
+  const pill = $('status-pill');
+  if (S.paused) {
+    $('status-t').textContent = 'Paused'; $('status-s').textContent = 'Phones can’t connect until you resume.';
+    pill.textContent = 'Paused'; pill.className = 'pill';
+  } else if (S.connected) {
+    const [name, link] = S.connected.split(' connected over ');
+    $('status-t').textContent = name + ' is connected'; $('status-s').textContent = 'Over ' + (link || 'a private link') + ', end-to-end encrypted';
+    pill.textContent = 'Connected'; pill.className = 'pill good';
+  } else {
+    $('status-t').textContent = S.phones.length ? 'No phone connected' : 'No phone paired yet';
+    $('status-s').textContent = S.phones.length ? 'Turn on Phone Bridge on your phone, or plug in the cable.' : 'Pair your phone to get started.';
+    pill.textContent = 'Offline'; pill.className = 'pill';
+  }
+  $('pause').checked = S.paused;
+  $('autostart').checked = S.autostart;
+  $('bt').checked = S.btAudio; $('bt-now').hidden = !S.btAudio;
+  $('act-screen').setAttribute('aria-disabled', String(!S.sharing));
+  $('act-screen-s').textContent = S.sharing ? 'Show the shared screen' : 'Start sharing on your phone first';
+  const T = S.tailscale;
+  $('ts-switch').hidden = !T.installed; $('ts').checked = T.onDemand; $('ts-now').hidden = !T.onDemand || T.running;
+  $('ts-s').textContent = !T.installed ? 'Not installed. Only needed to reach the laptop from anywhere, like mobile data'
+    : !T.onDemand ? 'Off: Tailscale runs all the time. On: it runs only while your phone is away from home, and stops when it’s back or you quit Phone Bridge'
+    : T.running ? 'Running now: your phone is away (or just left)' : 'Stopped. Starts by itself when your phone leaves home';
+  phones(); folders();
+}
+
+function phones() {
+  const list = $('phone-list'); list.replaceChildren();
+  if (!S.phones.length) { list.append(el('div', 'empty', 'No phones yet. Pair one to send files and share its screen.')); return; }
+  for (const p of S.phones) {
+    const row = el('div', 'row');
+    const tile = el('span', 'tile'); tile.append(icon(ICONS.phone));
+    const txt = el('div', 'grow'); txt.append(el('div', 't', p.name), el('div', 's', 'Paired ' + day(p.pairedAt)));
+    row.append(tile, txt);
+    if (p.getsFiles) row.append(el('span', 'badge', 'Gets sent files'));
+    else if (S.phones.length > 1) {
+      const b = el('button', 'btn', 'Send files here');
+      b.onclick = async () => { await api('phone/target', p.name); toast('Files now go to ' + p.name); load(); };
+      row.append(b);
+    }
+    const rm = el('button', 'icon-btn'); rm.title = 'Remove ' + p.name; rm.setAttribute('aria-label', 'Remove ' + p.name); rm.append(icon(ICONS.remove));
+    rm.onclick = async () => {
+      if (!await confirmBox('Remove ' + p.name + '?', 'It can no longer connect to this laptop. You can pair it again later.', 'Remove')) return;
+      await api('phone/remove', p.name).then(() => toast(p.name + ' removed'), () => toast('Could not remove it'));
+      load();
+    };
+    row.append(rm); list.append(row);
+  }
+}
+
+function folders() {
+  const list = $('folder-list'); list.replaceChildren();
+  if (!S.roots.length) { list.append(el('div', 'empty', 'No shared folders: your phone sees nothing on this laptop.')); return; }
+  for (const r of S.roots) {
+    const row = el('div', 'row');
+    const tile = el('span', 'tile'); tile.append(icon(ICONS.folder));
+    const name = r.path.split('\\').filter(Boolean).pop() || r.path;
+    const txt = el('div', 'grow'); txt.append(el('div', 't', name), el('div', 's path', r.path)); txt.title = r.path;
+    row.append(tile, txt);
+    if (!r.found) row.append(el('span', 'badge warn', 'Not found'));
+    const rm = el('button', 'icon-btn'); rm.title = 'Stop sharing ' + name; rm.setAttribute('aria-label', 'Stop sharing ' + name); rm.append(icon(ICONS.remove));
+    rm.onclick = async () => {
+      if (!await confirmBox('Stop sharing ' + name + '?', 'Your phone won’t see this folder any more. Nothing is deleted.', 'Stop sharing')) return;
+      await api('folders/remove', r.path).catch(() => toast('Could not change it')); load();
+    };
+    row.append(rm); list.append(row);
+  }
+}
+
+// ---- pairing ----
+let pairTimer;
+async function pair() {
+  const body = $('pair-body'), dlg = $('pair-dlg');
+  body.replaceChildren(el('h3', null, 'Pair a phone'), el('p', null, 'Creating a one-time code…'));
+  if (!dlg.open) dlg.showModal();
+  let r;
+  try { r = await api('pair', ''); } catch (e) { body.append(el('p', null, 'Could not create a code. Is the laptop on a network?')); return; }
+  const before = (S?.phones || []).map(p => p.name + p.pairedAt).join();
+  const qr = el('div', 'qr'); qr.innerHTML = r.svg; // made by Phone Bridge itself
+  const steps = el('ol', 'steps');
+  for (const s of ['Open Phone Bridge on your phone', 'Tap Pair with laptop and scan this code', 'The code works once, for 5 minutes']) steps.append(el('li', null, s));
+  const left = el('p', null, ''); left.style.margin = '12px 0 0';
+  const foot = el('div', 'foot'); const close = el('button', 'btn', 'Close'); close.onclick = () => dlg.close(); foot.append(close);
+  body.replaceChildren(el('h3', null, 'Pair a phone'), qr, steps, left, foot);
+  const end = Date.now() + r.seconds * 1000;
+  clearInterval(pairTimer);
+  pairTimer = setInterval(async () => {
+    if (!dlg.open) return clearInterval(pairTimer);
+    const s = Math.max(0, Math.round((end - Date.now()) / 1000));
+    left.textContent = s ? `Code expires in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'This code has expired.';
+    if (!s) { clearInterval(pairTimer); qr.style.opacity = .25; }
+    await load();
+    const now = S.phones.map(p => p.name + p.pairedAt).join();
+    if (now !== before) {
+      clearInterval(pairTimer);
+      const done = el('div', 'done'); const t = el('span', 'tile'); t.append(icon(ICONS.check));
+      done.append(t, el('h3', null, 'Paired'), el('p', null, 'Your phone can now connect to this laptop.'));
+      const f = el('div', 'foot'); const ok = el('button', 'btn primary', 'Done'); ok.onclick = () => dlg.close(); f.append(ok);
+      body.replaceChildren(done, f);
+    }
+  }, 1000);
+}
+$('pair-btn').onclick = pair;
+$('pair-dlg').addEventListener('close', () => clearInterval(pairTimer));
+
+// ---- actions ----
+async function send(files) {
+  if (!files.length) return;
+  let ok = 0;
+  for (const [i, f] of [...files].entries()) {
+    toast(`Sending ${i + 1} of ${files.length}: ${f.name}`);
+    try { if ((await fetch('drop?name=' + encodeURIComponent(f.name), { method: 'POST', body: f })).ok) ok++; } catch (e) {}
+  }
+  toast(ok === files.length ? `${ok} file${ok > 1 ? 's' : ''} on the way to your phone` : `${files.length - ok} could not be sent`);
+}
+$('act-send').onclick = () => $('files').click();
+$('files').onchange = e => { send(e.target.files); e.target.value = ''; };
+$('act-screen').onclick = () => { if (S?.sharing) api('view', '').catch(() => toast('No screen share running')); };
+$('act-ring').onclick = async () => {
+  const r = await fetch('ring', { method: 'POST' });
+  toast(r.ok ? 'Ringing your phone. Stop it on the phone.' : 'Your phone isn’t connected right now');
+};
+$('pause').onchange = e => api('pause', e.target.checked ? 1 : 0).then(load);
+$('autostart').onchange = e => api('autostart', e.target.checked ? 1 : 0).then(
+  () => toast(e.target.checked ? 'Phone Bridge will start when you sign in' : 'Phone Bridge won’t start by itself'),
+  () => { toast('Windows did not allow the change'); load(); });
+$('ts').onchange = async e => {
+  const on = e.target.checked;
+  toast(on ? 'Windows will ask for permission once' : 'Windows will ask for permission to put Tailscale back');
+  const r = await fetch('api/tailscale', { method: 'POST', body: on ? '1' : '0' });
+  toast(r.ok ? (on ? 'Tailscale now runs only when your phone is away' : 'Tailscale runs all the time again') : 'Not changed: Windows did not allow it');
+  load();
+};
+$('ts-now').onclick = () => api('tailscale/now', '').then(() => { toast('Tailscale is starting'); setTimeout(load, 3000); });
+$('bt').onchange = e => api('btaudio', e.target.checked ? 1 : 0).then(load);
+$('bt-now').onclick = async () => {
+  const n = await api('btaudio/connect', '').catch(() => 0);
+  toast(n ? 'Phone audio now plays on this laptop' : 'No phone found. Pair it in Windows Bluetooth settings first.');
+};
+$('add-folder').onclick = () => api('folders/add', '').then(load, () => toast('Could not add the folder'));
+$('quit').onclick = async () => {
+  if (!await confirmBox('Quit Phone Bridge?', 'Phones can’t connect until you open it again from the Start menu.', 'Quit')) return;
+  fetch('api/quit', { method: 'POST' }).catch(() => {});
+  setTimeout(() => close(), 300);
+};
+
+// Files dropped anywhere on the window go to the phone.
+addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); document.body.classList.add('over'); } });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('over'); });
+addEventListener('drop', e => {
+  e.preventDefault(); document.body.classList.remove('over');
+  const files = [...e.dataTransfer.items].filter(i => i.kind === 'file' && !i.webkitGetAsEntry()?.isDirectory).map(i => i.getAsFile());
+  if (!files.length) return toast('Folders can’t be dropped: send the files inside them');
+  send(files);
+});
+
+// An app window opens small: give it a comfortable size once.
+if (!sessionStorage.sized) { sessionStorage.sized = 1; try { resizeTo(Math.min(1040, screen.availWidth), Math.min(720, screen.availHeight)); } catch (e) {} }
+show();
+load();
+setInterval(() => { if (!document.hidden && !$('pair-dlg').open) load(); }, 3000);
+</script>
+</html>

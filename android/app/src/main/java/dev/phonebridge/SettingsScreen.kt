@@ -1,0 +1,48 @@
+package dev.phonebridge
+
+import android.app.AlertDialog
+import android.view.View
+import android.widget.ScrollView
+import android.widget.Switch
+
+/** Settings: bridge on/off, link mode, app lock, forget, about. */
+fun MainActivity.settingsView(): View {
+    val c = vbox(padH = 16)
+    // Negative margin lines the back arrow up with the file browser's (the column has 16 dp padding).
+    c.addView(topBar(label("Settings", 22f, bold = true), { go("home") }), lp(MATCH, WRAP).apply { marginStart = -dp(16) })
+    fun section(name: String, vararg rows: View) {
+        c.addView(label(name, 14f, col(R.color.sub), bold = true).apply { setPadding(dp(4), dp(20), 0, dp(8)) })
+        c.addView(card().apply { rows.forEachIndexed { i, r ->
+            if (i > 0) addView(View(context).apply { setBackgroundColor(col(R.color.line)) }, lp(MATCH, 1).apply { marginStart = dp(20) })
+            addView(r)
+        } })
+    }
+    fun switch(v: Boolean) = Switch(this).apply { isChecked = v; isClickable = false; isFocusable = false }
+
+    if (paired()) {
+        section("Connection",
+            row("Bridge", if (on()) "On: stays linked to your laptop" else "Off: no network activity at all", end = switch(on())) { setOn(!on()) },
+            row("Link", Links.label(Links.mode(prefs)), end = icon(R.drawable.ic_chevron, col(R.color.sub))) { chooseLink() },
+            row("Tailscale only when away",
+                if (!Tailscale.installed(this)) "Install Tailscale to reach the laptop from anywhere"
+                else "Turned on when the laptop is out of reach at home, off when you're back",
+                end = switch(Tailscale.auto(this))) { prefs.edit().putBoolean("ts_auto", !Tailscale.auto(this)).apply(); if (!Tailscale.auto(this)) Tailscale.home(this); go("settings") },
+        )
+        section("Privacy",
+            row("Fingerprint lock", "Unlock needed after a minute away", end = switch(prefs.getBoolean("lock", false))) { toggleLock() },
+        )
+        section("Laptop",
+            row(prefs.getString("laptop", null) ?: "Your laptop", "Paired · its key is pinned on this phone") {},
+            row("Forget this laptop", "You will need to pair again", col(R.color.danger)) { forget() },
+        )
+    }
+    val version = packageManager.getPackageInfo(packageName, 0).versionName
+    section("About",
+        row("Phone Bridge $version", "Private and offline: end-to-end encrypted, no cloud, no tracking.") {},
+    )
+    return ScrollView(this).apply { addView(c) }
+}
+
+fun MainActivity.forget() = AlertDialog.Builder(this).setMessage("Forget this laptop? You will need to pair again.")
+    .setPositiveButton("Forget") { _, _ -> prefs.edit().clear().apply(); host = null; stack.clear(); names.clear(); lastError = null; go("home"); refresh() }
+    .setNegativeButton("Cancel", null).show()
