@@ -50,7 +50,10 @@ object Links {
     fun answers(c: android.content.Context, p: SharedPreferences, api: Api, h: String) =
         (h != WifiDirect.host || (!WifiDirect.vpnOn(c) && WifiDirect.join(c, p, 12_000) != null)) && api.ping(h)
 
-    fun name(h: String) = when (rank(h)) { 0 -> "USB cable"; 2 -> "Wi-Fi Direct"; 3 -> "Internet (Tailscale)"; else -> "Wi-Fi" }
+    /** Home Wi-Fi: any address that isn't the cable, the Wi-Fi Direct group or Tailscale. */
+    fun isHome(h: String) = h != USB && h != WifiDirect.host && !isInternet(h)
+
+    fun name(h: String) = when { h == USB -> "USB cable"; h == WifiDirect.host -> "Wi-Fi Direct"; isInternet(h) -> "Internet (Tailscale)"; else -> "Wi-Fi" }
 
     /** Addresses to try, best first, that the chosen mode allows. */
     fun candidates(p: SharedPreferences): List<String> {
@@ -59,9 +62,9 @@ object Links {
         val all = (listOf(USB) + saved + direct).sortedBy { rank(it) } // stable: keeps the saved order within a rank
         return when (mode(p)) {
             "usb" -> listOf(USB)
-            "wifi" -> all.filter { rank(it) == 1 }
+            "wifi" -> all.filter { isHome(it) }
             "wifidirect" -> direct
-            "internet" -> all.filter { rank(it) == 3 }
+            "internet" -> all.filter { isInternet(it) }
             else -> all
         }
     }

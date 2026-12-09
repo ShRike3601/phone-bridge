@@ -39,7 +39,9 @@ function makeDecoder() {
     output: f => {
       let turned = false;
       if (fw !== f.displayWidth || fh !== f.displayHeight) { fw = f.displayWidth; fh = f.displayHeight; crop = { x: 0, y: 0, w: fw, h: fh }; seen = null; turned = true; }
-      if (f.timestamp - scanned > 1e6 || scanned > f.timestamp) { scanned = f.timestamp; scan(f); }
+      // Once a second: look for bars, and put the window back in shape if it drifted (a resize that
+      // Windows didn't apply, a restart at a new shape). Not while the user is still dragging an edge.
+      if (f.timestamp - scanned > 1e6 || scanned > f.timestamp) { scanned = f.timestamp; scan(f); if (performance.now() - resizedAt > 1500 && cv.width) match(); }
       // New phone shape (start, rotation): size the window afresh. Only the crop changed: keep its height.
       if (cv.width !== crop.w || cv.height !== crop.h) { cv.width = crop.w; cv.height = crop.h; turned ? fit() : match(); }
       ctx.drawImage(f, crop.x, crop.y, crop.w, crop.h, 0, 0, crop.w, crop.h); f.close(); cv.hidden = false; msg.hidden = true;
@@ -52,6 +54,7 @@ function makeDecoder() {
 // window and full screen show the film, not the bars. Checked once a second on a small copy of the
 // frame; bars must be featureless, the same on both sides, and the same two checks in a row. Cutting
 // a featureless strip hides nothing. Something lasting in a bar (leaving the film) shows the whole screen again.
+let resizedAt = 0; addEventListener('resize', () => { resizedAt = performance.now(); });
 let fw = 0, fh = 0, crop = { x: 0, y: 0, w: 0, h: 0 }, scanned = -1e9, seen = null, stable = 0;
 const small = new OffscreenCanvas(160, 90), sctx = small.getContext('2d', { willReadFrequently: true });
 function scan(f) {

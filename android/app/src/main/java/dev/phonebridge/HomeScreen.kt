@@ -92,7 +92,7 @@ private fun MainActivity.hero(): View {
         }, lp(0, WRAP, 1f))
     })
     if (h != null && paired() && on()) {
-        val linkIcon = when (Links.rank(h)) { 0 -> R.drawable.ic_usb; 2 -> R.drawable.ic_globe; else -> R.drawable.ic_wifi }
+        val linkIcon = when { h == Links.USB -> R.drawable.ic_usb; Links.isInternet(h) -> R.drawable.ic_globe; else -> R.drawable.ic_wifi }
         card.addView(LinearLayout(this).apply {
             addView(chip(linkIcon, Links.name(h), col(R.color.accent), col(R.color.card)))
             addView(chip(R.drawable.ic_lock, "Encrypted", col(R.color.good), col(R.color.good_bg)), lp(WRAP, WRAP).apply { marginStart = dp(8) })
