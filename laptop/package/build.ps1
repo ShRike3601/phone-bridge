@@ -17,7 +17,7 @@ if ($LASTEXITCODE) { throw 'makeappx failed' }
 if ($Test) {
     # Test certificate: subject must equal the manifest's Publisher. Kept in the user's store, trusted
     # only on this PC (Trusted People), never shipped.
-    $subject = 'CN=Phone Bridge Test'
+    $subject = ([xml](Get-Content (Join-Path $here 'AppxManifest.xml'))).Package.Identity.Publisher
     $cert = Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -eq $subject | Select-Object -First 1
     if (-not $cert) {
         $cert = New-SelfSignedCertificate -Type Custom -Subject $subject -KeyUsage DigitalSignature -FriendlyName 'Phone Bridge test package' `

@@ -2,10 +2,9 @@
 
 ## One-time setup (you, in a browser)
 1. Sign up as an individual developer at https://storedeveloper.microsoft.com (free; Microsoft account + ID check).
-2. Partner Center › Apps and games › New product › MSIX or PWA app › reserve the name "Phone Bridge"
-   (if taken, pick another and change `DisplayName` in `laptop/package/AppxManifest.xml`).
-3. Product management › Product identity: copy `Package/Identity/Name` and `Package/Identity/Publisher`
-   into `<Identity Name=… Publisher=…>` in `laptop/package/AppxManifest.xml`. Rebuild the package.
+2. Partner Center › Apps and games › New product › MSIX or PWA app › reserved name: **Phone Bridge Link**. (done)
+3. Product identity copied into `laptop/package/AppxManifest.xml`: Name `ShRike.PhoneBridgeLink`,
+   Publisher `CN=9A1AF05F-E928-4F71-93E3-9B0B8D1D794D`, PublisherDisplayName `ShRike`. (done)
 
 ## Submission
 - Packages: upload `laptop/package/out/PhoneBridge.msix` (unsigned is fine: the Store signs it).
@@ -24,7 +23,7 @@
   without real file names.
 
 ## Listing text
-**Name:** Phone Bridge
+**Name:** Phone Bridge Link
 
 **Short description:** Your Android phone and this PC, directly connected. No cloud, no account.
 
