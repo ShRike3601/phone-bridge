@@ -10,7 +10,7 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap10 desktop desktop2 rescap">
 
-  <Identity Name="ShRike.PhoneBridgeLink" Publisher="CN=9A1AF05F-E928-4F71-93E3-9B0B8D1D794D" Version="1.0.0.0" ProcessorArchitecture="x64" />
+  <Identity Name="ShRike.PhoneBridgeLink" Publisher="CN=9A1AF05F-E928-4F71-93E3-9B0B8D1D794D" Version="1.0.1.0" ProcessorArchitecture="x64" />
 
   <Properties>
     <DisplayName>Phone Bridge Link</DisplayName>
