@@ -46,9 +46,17 @@ object Links {
         else -> if (directFirst) 2 else 1
     }
 
-    /** Does the laptop answer on [h]? For Wi-Fi Direct that means joining the group first (not possible under a VPN). */
-    fun answers(c: android.content.Context, p: SharedPreferences, api: Api, h: String, waitMs: Long = 12_000) =
-        (h != WifiDirect.host || (!WifiDirect.vpnOn(c) && WifiDirect.join(c, p, waitMs) != null)) && api.ping(h)
+    /** Does the laptop answer on [h]? Only joins Wi-Fi Direct automatically when explicitly pinned (no surprise Wi-Fi popups). */
+    fun answers(c: android.content.Context, p: SharedPreferences, api: Api, h: String, waitMs: Long = 12_000): Boolean {
+        if (h == WifiDirect.host) {
+            if (WifiDirect.vpnOn(c)) return false
+            if (WifiDirect.network == null) {
+                if (mode(p) != "wifidirect") return false
+                if (WifiDirect.join(c, p, waitMs) == null) return false
+            }
+        }
+        return api.ping(h)
+    }
 
     /** Home Wi-Fi: any address that isn't the cable, the Wi-Fi Direct group or Tailscale. */
     fun isHome(h: String) = h != USB && h != WifiDirect.host && !isInternet(h)

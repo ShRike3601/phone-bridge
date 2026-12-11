@@ -56,10 +56,9 @@ object WifiDirect {
     fun join(c: Context, p: SharedPreferences, waitMs: Long = 30_000): Network? {
         network?.let { return it }
         if (!configured(p)) return null
-        val pinned = Links.mode(p) == "wifidirect"
         synchronized(this) {
             if (callback == null) {
-                if (!pinned && System.currentTimeMillis() - failedAt < RETRY_MS) return null
+                if (System.currentTimeMillis() - failedAt < RETRY_MS) return null
                 val pass = Vault.getSecret(p, "wd_pass") ?: return null
                 val spec = WifiNetworkSpecifier.Builder().setSsid(p.getString("wd_ssid", "")!!).setWpa2Passphrase(pass).build()
                 val req = NetworkRequest.Builder()
@@ -106,7 +105,7 @@ object WifiDirect {
         while (network != null && !ipReady && callback != null && System.currentTimeMillis() < dhcpEnd) {
             try { Thread.sleep(150) } catch (e: InterruptedException) { Thread.currentThread().interrupt(); break }
         }
-        if (network == null && !pinned) { release(c); failedAt = System.currentTimeMillis() }
+        if (network == null) { release(c); failedAt = System.currentTimeMillis() }
         return network
     }
 

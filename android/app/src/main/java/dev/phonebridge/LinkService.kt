@@ -75,7 +75,7 @@ class LinkService : Service() {
             // With a VPN (Tailscale) on, Android won't let us use the group, so auto mode skips it.
             val vpn = WifiDirect.vpnOn(this)
             val host = Links.candidates(prefs).firstOrNull {
-                running && (it != WifiDirect.host || (!(vpn && Links.mode(prefs) != "wifidirect") && WifiDirect.join(this, prefs, if (Links.mode(prefs) == "auto") 12_000 else 30_000) != null)) && api.ping(it)
+                running && Links.answers(this, prefs, api, it, if (Links.mode(prefs) == "auto") 12_000 else 30_000)
             }
             if (host != WifiDirect.host && (host != null || Links.mode(prefs) != "wifidirect")) WifiDirect.release(this)
             if (host == null) {
