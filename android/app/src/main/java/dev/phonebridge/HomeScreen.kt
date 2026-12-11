@@ -71,6 +71,15 @@ private fun MainActivity.hero(): View {
     var sub: String? = null
     var button: Pair<String, () -> Unit>? = null
     when {
+        pairing -> {
+            heading = "Pairing…"; big = "Connecting to PC"
+            sub = "Confirming the one-time code over TLS 1.3."
+        }
+        !paired() && lastError != null -> {
+            heading = "Pairing failed"; big = "Try pairing again"
+            sub = "$lastError\nMake sure your phone is on the same Wi-Fi (or plugged in via USB) and scan a fresh QR."
+            button = "Scan pairing QR" to { scanQr() }
+        }
         !paired() -> {
             heading = "Not paired yet"; big = "Pair your PC"
             sub = "Open Phone Bridge Link on your PC, go to Phones → Pair a phone, then scan the QR code."

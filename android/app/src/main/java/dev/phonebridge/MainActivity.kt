@@ -81,6 +81,7 @@ class MainActivity : Activity() {
     private var filter = ""
     private var gallery = false // folder holds pictures: show a thumbnail grid instead of a list
     private var screen = "home" // "home", "files" or "settings": which view fills [root]
+    internal var pairing = false
     internal var lastError: String? = null // why the laptop could not be reached, shown on home
     private lateinit var filesView: View
 
@@ -277,6 +278,8 @@ class MainActivity : Activity() {
     }
 
     internal fun scanQr() {
+        lastError = null
+        redrawHome()
         IntentIntegrator(this).setOrientationLocked(false).setBeepEnabled(false).setPrompt("Scan the QR on your PC").initiateScan()
     }
 
@@ -480,28 +483,54 @@ class MainActivity : Activity() {
         val fp = u.getQueryParameter("f")
         val t = u.getQueryParameter("t")
         val port = u.getQueryParameter("p")?.toIntOrNull()
-        val hosts = u.getQueryParameter("h")?.split(',')?.filter { it.isNotBlank() }
-        if (u.scheme != "phonebridge" || u.host != "pair" || fp == null || t == null || port == null || hosts.isNullOrEmpty()) {
+        val qrHosts = u.getQueryParameter("h")?.split(',')?.filter { it.isNotBlank() && !it.startsWith("169.254.") } ?: emptyList()
+        if (u.scheme != "phonebridge" || u.host != "pair" || fp == null || t == null || port == null || qrHosts.isEmpty()) {
+            lastError = "That wasn't a Phone Bridge Link pairing QR. On your PC open Phones → Pair a phone and scan that code."
             toast("Not a Phone Bridge Link pairing code")
+            redrawHome()
             return
         }
+        // Try USB tunnel (127.0.0.1) first when plugged in (fails in ~1 ms when unplugged), then QR LAN/Tailscale hosts.
+        val hosts = (listOf(Links.USB) + qrHosts).distinct()
+        lastError = null
+        pairing = true
+        redrawHome()
         toast("Pairing with your PC…")
-        bg({
-            val api = Api(fp, null, port)
-            val body = JSONObject().put("token", t).put("name", Build.MODEL).toString()
-            var last: Exception = IOException("No address in the code")
-            for (h in hosts) {
-                try { return@bg h to JSONObject(api.post(h, "/pair", body)).getString("token") } catch (e: Exception) { last = e }
+        io.execute {
+            val r = runCatching {
+                val api = Api(fp, null, port)
+                val body = JSONObject().put("token", t).put("name", Build.MODEL).toString()
+                var last: Exception = IOException("No address in the code")
+                for (h in hosts) {
+                    try {
+                        val resp = api.conn(h, "/pair", "POST", body, timeout = 2500).inputStream.bufferedReader().use { it.readText() }
+                        return@runCatching h to JSONObject(resp).getString("token")
+                    } catch (e: Exception) {
+                        android.util.Log.w("pb", "pair $h failed: $e")
+                        last = e
+                    }
+                }
+                throw IOException("Couldn't reach PC (${hosts.joinToString(", ")}): ${last.message ?: last}")
             }
-            throw last
-        }) { (h, token) ->
-            prefs.edit().putString("fp", fp).putInt("port", port).putString("hosts", h).apply()
-            Vault.put(prefs, token)
-            WifiDirect.fromPairing(prefs, u)
-            toast("Paired")
-            host = h
-            stack.clear(); names.clear()
-            refresh()
+            runOnUiThread {
+                pairing = false
+                r.fold({ (h, token) ->
+                    val savedHosts = (listOf(h) + qrHosts).filter { it != Links.USB }.distinct().joinToString(",")
+                    prefs.edit().putString("fp", fp).putInt("port", port).putString("hosts", savedHosts).apply()
+                    Vault.put(prefs, token)
+                    WifiDirect.fromPairing(prefs, u)
+                    toast("Paired")
+                    host = h
+                    stack.clear(); names.clear()
+                    refresh()
+                }) { e ->
+                    host = null
+                    val msg = e.message ?: "$e"
+                    lastError = msg
+                    toast(msg)
+                    redrawHome()
+                }
+            }
         }
     }
 

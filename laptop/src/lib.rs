@@ -49,15 +49,35 @@ pub fn state_dir() -> PathBuf {
     d
 }
 
-/// This laptop's IPv4 addresses: home network, its own Wi-Fi Direct group (192.168.137.1) while it
-/// is up, and Tailscale (100.64.0.0/10) when it is installed.
+/// This PC's reachable IPv4 addresses: home/office LAN first, then VPNs and Tailscale (`100.64.0.0/10`).
+/// Skips loopback, APIPA (`169.254.0.0/16`), and local-only `vEthernet` switches (WSL/Hyper-V) that
+/// stall phone pairing for seconds before timing out.
 pub fn local_ipv4s() -> Result<Vec<String>, String> {
-    Ok(if_addrs::get_if_addrs()
+    let mut addrs: Vec<(u8, String)> = if_addrs::get_if_addrs()
         .map_err(|e| e.to_string())?
         .into_iter()
-        .filter(|i| !i.is_loopback() && i.ip().is_ipv4())
-        .map(|i| i.ip().to_string())
-        .collect())
+        .filter_map(|i| {
+            let std::net::IpAddr::V4(v4) = i.ip() else { return None };
+            if v4.is_loopback() || v4.is_link_local() || i.name.starts_with("vEthernet") {
+                return None;
+            }
+            Some((ipv4_rank(v4), v4.to_string()))
+        })
+        .collect();
+    addrs.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    addrs.dedup_by(|a, b| a.1 == b.1);
+    Ok(addrs.into_iter().map(|(_, s)| s).collect())
+}
+
+fn ipv4_rank(v4: std::net::Ipv4Addr) -> u8 {
+    let [a, b, ..] = v4.octets();
+    match (a, b) {
+        (192, 168) => 0,
+        (10, _) => 0,
+        (172, 16..=31) => 1,
+        (100, 64..=127) => 2, // Tailscale CGNAT range
+        _ => 3,
+    }
 }
 
 pub fn now() -> u64 {
@@ -775,5 +795,19 @@ mod tests {
         for bad in ["", ".", "..", "a/b", r"a\b", "x:y", "trailing.", "trailing ", "q?"] {
             assert!(!valid_name(bad), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn ipv4_filtering_and_ranking() {
+        let lan: std::net::Ipv4Addr = "192.168.0.100".parse().unwrap();
+        let priv10: std::net::Ipv4Addr = "10.0.0.5".parse().unwrap();
+        let vpn172: std::net::Ipv4Addr = "172.18.96.1".parse().unwrap();
+        let ts: std::net::Ipv4Addr = "100.64.1.2".parse().unwrap();
+        assert_eq!(ipv4_rank(lan), 0);
+        assert_eq!(ipv4_rank(priv10), 0);
+        assert_eq!(ipv4_rank(vpn172), 1);
+        assert_eq!(ipv4_rank(ts), 2);
+        let listed = local_ipv4s().unwrap();
+        assert!(listed.iter().all(|ip| !ip.starts_with("169.254.")));
     }
 }
