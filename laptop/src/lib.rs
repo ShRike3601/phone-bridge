@@ -43,6 +43,7 @@ pub mod tray;
 mod update;
 mod usb;
 pub mod wifidirect;
+mod window;
 
 pub fn state_dir() -> PathBuf {
     let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| ".".into());
@@ -217,7 +218,7 @@ fn reg(args: &[&str]) -> bool {
 /// `page` picks a section: "" (home) or e.g. "#pair".
 pub fn open_panel(page: &str) -> Result<(), String> {
     let base = fs::read_to_string(state_dir().join("local.url")).map_err(|_| "Phone Bridge Link is not running".to_string())?;
-    open_window(&format!("{base}app{page}"));
+    window::open(format!("{base}app{page}"));
     Ok(())
 }
 

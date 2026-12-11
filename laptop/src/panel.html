@@ -89,6 +89,28 @@
   button, input { font: inherit; color: inherit }
   svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; flex: none }
 
+  /* Frameless WebView2 caption strip + integrated top-right window controls (hidden in normal browsers) */
+  #win-bar { position: fixed; top: 0; left: 0; right: 0; height: 36px; display: none; align-items: stretch; z-index: 7; user-select: none; pointer-events: none }
+  body.wv #win-bar { display: flex }
+  body.wv nav { padding-top: 38px }
+  body.wv main { padding-top: 42px }
+  #win-drag { flex: 1; pointer-events: auto }
+  .win-btns { display: flex; pointer-events: auto }
+  .win-btn {
+    border: none;
+    background: transparent;
+    color: var(--sub);
+    width: 46px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    cursor: default;
+    transition: background .12s ease, color .12s ease;
+  }
+  .win-btn svg { width: 12px; height: 12px; stroke-width: 1.5 }
+  .win-btn:hover { background: var(--hover); color: var(--text) }
+  .win-btn.close:hover { background: #C42B1C; color: #FFFFFF }
+
   /* Sidebar rail */
   nav {
     width: 248px;
@@ -495,6 +517,15 @@
   body.over #drop { display: grid }
 </style>
 
+<div id="win-bar" aria-hidden="true">
+  <div id="win-drag"></div>
+  <div class="win-btns">
+    <button class="win-btn" id="win-min" title="Minimize" tabindex="-1"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
+    <button class="win-btn" id="win-max" title="Maximize" tabindex="-1"><svg viewBox="0 0 12 12"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx=".6"/></svg></button>
+    <button class="win-btn close" id="win-close" title="Close" tabindex="-1"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+  </div>
+</div>
+
 <nav aria-label="Sections">
   <div class="brand">
     <div class="brand-mark"><img src="icon.svg" alt=""></div>
@@ -898,8 +929,36 @@ addEventListener('drop', e => {
   send(files);
 });
 
-// An app window opens small: give it a comfortable size once.
-if (!sessionStorage.sized) { sessionStorage.sized = 1; try { resizeTo(Math.min(1080, screen.availWidth), Math.min(760, screen.availHeight)); } catch (e) {} }
+// Native frameless WebView2 controls: integrated drag bar, top-right - □ × buttons, and 8-way edge resize.
+if (window.chrome?.webview) {
+  document.body.classList.add('wv');
+  const post = c => window.chrome.webview.postMessage(c);
+  $('win-drag').addEventListener('mousedown', e => { if (e.button === 0 && e.detail === 1) post('drag'); });
+  $('win-drag').addEventListener('dblclick', () => post('max'));
+  $('win-min').onclick = () => post('min');
+  $('win-max').onclick = () => post('max');
+  $('win-close').onclick = () => post('close');
+  let isMax = false;
+  window.__pbMax = z => {
+    isMax = !!z;
+    $('win-max').title = isMax ? 'Restore' : 'Maximize';
+    $('win-max').innerHTML = isMax
+      ? '<svg viewBox="0 0 12 12"><rect x="2" y="3.8" width="6.2" height="6.2" rx=".5"/><path d="M4.2 3.8V2.2h5.6v5.6H8.2"/></svg>'
+      : '<svg viewBox="0 0 12 12"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx=".6"/></svg>';
+  };
+  const hitEdge = e => {
+    if (isMax) return 0;
+    const g = 6, l = e.clientX < g, r = e.clientX > innerWidth - g, t = e.clientY < g, b = e.clientY > innerHeight - g;
+    if (t && l) return 13; if (t && r) return 14; if (b && l) return 16; if (b && r) return 17;
+    if (l) return 10; if (r) return 11; if (t) return 12; if (b) return 15;
+    return 0;
+  };
+  const cursors = { 10: 'ew-resize', 11: 'ew-resize', 12: 'ns-resize', 13: 'nwse-resize', 14: 'nesw-resize', 15: 'ns-resize', 16: 'nesw-resize', 17: 'nwse-resize' };
+  addEventListener('pointermove', e => { const h = hitEdge(e); document.documentElement.style.cursor = h ? cursors[h] : ''; }, true);
+  addEventListener('pointerdown', e => { if (e.button !== 0) return; const h = hitEdge(e); if (h) { e.preventDefault(); e.stopImmediatePropagation(); post('ht:' + h); } }, true);
+} else if (!sessionStorage.sized) {
+  sessionStorage.sized = 1; try { resizeTo(Math.min(1080, screen.availWidth), Math.min(760, screen.availHeight)); } catch (e) {}
+}
 show();
 load();
 setInterval(() => { if (!document.hidden && !$('pair-dlg').open) load(); }, 3000);

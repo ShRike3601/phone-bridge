@@ -136,15 +136,19 @@ fn ico_entry(ico: &[u8], want: u32) -> Option<&[u8]> {
 
 // shortcut: the icon size is picked for the DPI at start; moving the taskbar to a monitor with
 // another scale leaves it slightly soft until the next logon.
-unsafe fn load_icon(h: HWND) -> HICON {
+pub(crate) unsafe fn load_icon_size(h: HWND, metric: SYSTEM_METRICS_INDEX) -> HICON {
     let dpi = match GetDpiForWindow(h) {
         0 => 96,
         d => d,
     };
-    let px = GetSystemMetricsForDpi(SM_CXSMICON, dpi);
+    let px = GetSystemMetricsForDpi(metric, dpi);
     ico_entry(include_bytes!("../assets/icon.ico"), px as u32)
         .and_then(|b| CreateIconFromResourceEx(b, true, 0x0003_0000, px, px, LR_DEFAULTCOLOR).ok())
         .unwrap_or_default()
+}
+
+unsafe fn load_icon(h: HWND) -> HICON {
+    load_icon_size(h, SM_CXSMICON)
 }
 
 unsafe fn icon_data(h: HWND) -> NOTIFYICONDATAW {
