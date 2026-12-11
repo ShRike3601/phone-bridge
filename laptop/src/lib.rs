@@ -34,12 +34,10 @@ mod outbox;
 mod panel;
 pub mod tailscale;
 pub use outbox::{ring_phone, send_from_explorer};
-pub use update::publish as publish_app;
 mod screen;
 pub use screen::VIEWER_PORT;
 mod shellthumb;
 pub mod tray;
-mod update;
 mod usb;
 pub mod wifidirect;
 mod window;
@@ -435,8 +433,6 @@ pub async fn serve() -> Result<(), String> {
         .route("/events", get(outbox::events))
         .route("/outbox", get(outbox::take))
         .route("/outbox/done", post(outbox::done))
-        .route("/app/version", get(update::version))
-        .route("/app.apk", get(update::download))
         .route("/clipboard", get(desk::clip_get).post(desk::clip_set))
         .route("/info", get(desk::info))
         .route("/delete", post(delete))

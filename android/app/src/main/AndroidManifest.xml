@@ -12,7 +12,6 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- allowBackup=false: the pairing token never goes to a cloud backup. -->
     <!-- Tailscale only when away: see Tailscale.kt (Android 11+ hides other apps unless named here). -->
@@ -53,10 +52,6 @@
                 <data android:scheme="phonebridge" android:host="pair" />
             </intent-filter>
         </activity>
-        <activity
-            android:name=".UpdateActivity"
-            android:exported="false"
-            android:launchMode="singleTop" />
         <service
             android:name=".ScreenService"
             android:exported="false"

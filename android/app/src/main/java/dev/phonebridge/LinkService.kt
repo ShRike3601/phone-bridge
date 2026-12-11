@@ -94,7 +94,6 @@ class LinkService : Service() {
             if (Links.rank(host) < 3) Tailscale.home(this) // home again: Tailscale isn't needed
             connected(host)
             runCatching { Links.learn(prefs, org.json.JSONArray(api.get(host, "/addrs")).let { a -> List(a.length()) { a.getString(it) } }) }
-            runCatching { Updater.check(this, api, host) }
             try { listen(api, host) } catch (e: Exception) { android.util.Log.w("pb", "link dropped: $e") } // look again
         }
     }

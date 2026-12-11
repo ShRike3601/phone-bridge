@@ -14,7 +14,6 @@ fn main() {
         Some("install") => install(),
         Some("uninstall") => uninstall(),
         Some("devices") => devices(),
-        Some("publish-app") if args.len() == 2 => publish_app(&args[1]).map(|m| println!("{m}")),
         Some("send-to") => send_to(&args[1..].join(" ")),
         Some("view") => open_viewer(),
         Some("ring") => ring_phone().map(|_| println!("Ringing your phone. Stop it on the phone.")),
@@ -23,7 +22,7 @@ fn main() {
         Some("revoke") if args.len() == 2 => revoke(&args[1]),
         Some("rotate-key") if args.get(1).map(String::as_str) == Some("--yes") => rotate_key(),
         Some("rotate-key") => Err("rotate-key makes a new laptop key and unpairs EVERY phone. Run: phone-bridge rotate-key --yes".into()),
-        _ => Err("usage: phone-bridge pair | install | uninstall | devices | send-to <name> | publish-app <apk> | view | ring | wifi-direct | revoke <name> | rotate-key --yes".into()),
+        _ => Err("usage: phone-bridge pair | install | uninstall | devices | send-to <name> | view | ring | wifi-direct | revoke <name> | rotate-key --yes".into()),
     };
     if let Err(e) = r {
         eprintln!("{e}");
