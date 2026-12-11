@@ -99,20 +99,23 @@ fn run(initial_url: String) -> Result<(), String> {
         RegisterClassW(&wc);
 
         let dpi = GetDpiForSystem().max(96) as i32;
-        let w = (1080 * dpi / 96).min(1280);
-        let h = (760 * dpi / 96).min(860);
-        let mut wa = RECT { left: 0, top: 0, right: 1280, bottom: 800 };
+        let mut wa = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
         let _ = SystemParametersInfoW(SPI_GETWORKAREA, 0, Some(&mut wa as *mut _ as _), Default::default());
-        let w = w.min(wa.right - wa.left);
-        let h = h.min(wa.bottom - wa.top);
-        let x = wa.left + ((wa.right - wa.left - w) / 2).max(0);
-        let y = wa.top + ((wa.bottom - wa.top - h) / 2).max(0);
+        let wa_w = wa.right - wa.left;
+        let wa_h = wa.bottom - wa.top;
+        let w = (1140 * dpi / 96).min(wa_w * 90 / 100);
+        let h = (820 * dpi / 96).min(wa_h * 90 / 100);
+        let x = wa.left + ((wa_w - w) / 2).max(0);
+        let y = wa.top + ((wa_h - h) / 2).max(0);
 
+        // WS_POPUP + WS_THICKFRAME (without WS_CAPTION) removes the OS title bar completely while
+        // keeping Aero Snap, taskbar minimize/restore, resize borders, and DWM rounded corners.
+        let style = WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU | WS_CLIPCHILDREN;
         let hwnd = CreateWindowExW(
             WINDOW_EX_STYLE(0),
             class,
             w!("Phone Bridge Link"),
-            WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+            style,
             x,
             y,
             w,
@@ -123,6 +126,7 @@ fn run(initial_url: String) -> Result<(), String> {
             None,
         )
         .map_err(|e| e.to_string())?;
+        let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
 
         let big = crate::tray::load_icon_size(hwnd, SM_CXICON);
         let small = crate::tray::load_icon_size(hwnd, SM_CXSMICON);
@@ -133,8 +137,8 @@ fn run(initial_url: String) -> Result<(), String> {
             SendMessageW(hwnd, WM_SETICON, Some(WPARAM(ICON_SMALL as usize)), Some(LPARAM(small.0 as isize)));
         }
 
-        // Keep DWM shadow and rounded corners while WM_NCCALCSIZE removes the OS caption bar.
-        let margins = MARGINS { cxLeftWidth: 0, cxRightWidth: 0, cyTopHeight: 1, cyBottomHeight: 0 };
+        // Keep DWM shadow and rounded corners while WM_NCCALCSIZE removes any non-client frame.
+        let margins = MARGINS { cxLeftWidth: 1, cxRightWidth: 1, cyTopHeight: 1, cyBottomHeight: 1 };
         let _ = DwmExtendFrameIntoClientArea(hwnd, &margins);
         let round: u32 = 2; // DWMWCP_ROUND on Windows 11
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &round as *const u32 as _, size_of::<u32>() as u32);
@@ -279,6 +283,7 @@ unsafe fn handle_cmd(hwnd: HWND, cmd: &str) {
 
 unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     match m {
+        WM_NCACTIVATE => LRESULT(1),
         WM_NCCALCSIZE if w.0 != 0 => {
             if IsZoomed(h).as_bool() {
                 let params = &mut *(l.0 as *mut NCCALCSIZE_PARAMS);
