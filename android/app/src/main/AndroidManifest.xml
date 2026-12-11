@@ -88,16 +88,6 @@
         </receiver>
         <receiver android:name=".Ring$Stop" android:exported="false" />
         <service
-            android:name=".Control"
-            android:exported="true"
-            android:label="Phone Bridge Link: PC mouse and keyboard"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data android:name="android.accessibilityservice" android:resource="@xml/control" />
-        </service>
-        <service
             android:name=".ShareTile"
             android:exported="true"
             android:icon="@drawable/ic_fg"

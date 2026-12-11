@@ -35,7 +35,7 @@ Wi-Fi Direct: nothing goes through anyone's server, and there is no account to m
 
 - Browse the folders you choose on your PC from your phone, and download or delete files
 - Send files both ways: from any app's Share menu, or by dropping them on the Phone Bridge Link window
-- See and control your phone's screen on the PC, full screen, with mouse and keyboard
+- View your phone's screen live on the PC, full screen, and take screenshots
 - Phone notifications on the PC, with Reply and Dismiss
 - Copy on one, paste on the other
 - Find my phone: ring it at full volume, even on silent

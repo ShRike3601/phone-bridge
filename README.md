@@ -1,4 +1,4 @@
-# Phone Bridge
+# Phone Bridge Link
 
 Your Android phone and your Windows PC, directly connected: files, screen, notifications and
 clipboard. No cloud, no account, no server: a private alternative to Microsoft Phone Link.
@@ -9,9 +9,9 @@ clipboard. No cloud, no account, no server: a private alternative to Microsoft P
 ## What it does
 - Browse the folders you share on the PC from the phone; download, delete (to the Recycle Bin)
 - Send files both ways: the phone's Share menu, or drop files on the PC window
-- See and control the phone's screen on the PC (mouse, keyboard, full screen, turns with the phone)
+- View your phone's screen on the PC (full screen, turns with the phone, screenshot button)
 - Phone notifications on the PC, with Reply and Dismiss
-- Clipboard both ways, Find my phone, the PC as a Bluetooth speaker for the phone
+- Clipboard both ways, Find my phone
 - Links, best first: USB cable, Wi-Fi Direct, home Wi-Fi, and your own Tailscale network only while away
 
 ## How it stays private
@@ -23,7 +23,7 @@ clipboard. No cloud, no account, no server: a private alternative to Microsoft P
 ## Parts
 | Folder | What |
 |---|---|
-| `laptop/` | Windows app in Rust: HTTPS server, tray icon, the Phone Bridge window ([CONTEXT](laptop/CONTEXT.md)) |
+| `laptop/` | Windows app in Rust: HTTPS server, tray icon, the Phone Bridge Link window ([CONTEXT](laptop/CONTEXT.md)) |
 | `android/` | Android app in Kotlin ([CONTEXT](android/CONTEXT.md)) |
 | `_shared/` | Wire protocol, rules, status, roadmap |
 | `release/` | Microsoft Store package notes, listing, privacy policy |

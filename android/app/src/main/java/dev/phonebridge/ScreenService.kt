@@ -35,7 +35,7 @@ import kotlin.math.min
  *
  * Follows the link policy in [Links]: quality is picked per link (full resolution on the USB cable),
  * and the stream moves to a better link when one appears, or to the next one when the current drops.
- * On Wi-Fi Direct the upload and the control stream are bound to that network by [Api].
+ * On Wi-Fi Direct the upload stream is bound to that network by [Api].
  */
 class ScreenService : Service() {
     companion object {
@@ -144,7 +144,7 @@ class ScreenService : Service() {
             val d = display
             if (d == null) display = proj.createVirtualDisplay("phone-bridge", size.first, size.second, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, null)
             else { d.resize(size.first, size.second, dpi); d.surface = surface }
-            say("Encrypted with TLS 1.3 · " + Links.name(h) + " · ${size.first}×${size.second} · up to $fps fps" + (if (Control.on) " · PC can control" else "") + ". Tap Stop to end.")
+            say("Encrypted with TLS 1.3 · " + Links.name(h) + " · ${size.first}×${size.second} · up to $fps fps. Tap Stop to end.")
             relink = false
             turned = false
             try { streamH264(api, h, codec) } catch (e: Exception) { host = null } // link dropped: find the next one
@@ -209,7 +209,6 @@ class ScreenService : Service() {
     private fun streamH264(api: Api, host: String, enc: MediaCodec) {
         val c = api.upload(host, "/screen264")
         current = host
-        val ctl = Thread { control(api, host) }.apply { isDaemon = true; start() }
         val out = DataOutputStream(BufferedOutputStream(c.outputStream, 256 * 1024))
         val info = MediaCodec.BufferInfo()
         try {
@@ -238,20 +237,7 @@ class ScreenService : Service() {
         } finally {
             current = null
             c.disconnect()
-            ctl.interrupt()
-            controlConn?.disconnect()
         }
-    }
-
-    @Volatile private var controlConn: java.net.HttpURLConnection? = null
-
-    /** Laptop mouse/keyboard lines, handed to [Control] on the main thread (gestures want it). Dropped if control is off. */
-    private fun control(api: Api, host: String) {
-        val main = Handler(Looper.getMainLooper())
-        try {
-            val c = api.conn(host, "/input", read = 0).also { controlConn = it }
-            c.inputStream.bufferedReader().forEachLine { l -> main.post { Control.me?.handle(l) } }
-        } catch (e: Exception) { /* share ended or link dropped; the next stream starts a new one */ }
     }
 
     /** Fallback when no H.264 encoder works: JPEG frames on one link until it ends. */

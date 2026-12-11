@@ -190,7 +190,7 @@ class MainActivity : Activity() {
     /** With the lock on, the app hides its content until fingerprint/face/PIN succeeds; re-locks after a minute away. */
     override fun onResume() {
         super.onResume()
-        redrawHome() // share / control / mirror may have changed while away
+        redrawHome() // share / mirror may have changed while away
         val lock = prefs.getBoolean("lock", false)
         // With the lock on, the Recents thumbnail and screenshots don't show the files either.
         if (lock) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
@@ -306,16 +306,6 @@ class MainActivity : Activity() {
             startService(Intent(this, ScreenService::class.java).setAction("stop"))
             ui.postDelayed({ redrawHome() }, 600)
         } else if (on()) shareScreen() else toast("Turn the bridge on first")
-    }
-
-    internal fun controlInfo() {
-        AlertDialog.Builder(this).setTitle("PC mouse & keyboard")
-            .setMessage("While you share your screen, the PC's viewer window can tap, swipe, scroll and type on this phone.\n\n" +
-                "Android asks you to switch on \"Phone Bridge Link: PC mouse and keyboard\" in Accessibility (under Downloaded apps). " +
-                "It acts only during a share you started and reads only the text field you type into.\n\n" +
-                "On the PC: click = tap, hold = long press, drag = swipe, wheel = scroll, right-click or Esc = Back, middle-click = Home.")
-            .setPositiveButton("Open settings") { _, _ -> startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-            .setNegativeButton("Close", null).show()
     }
 
     /** Link mode list comes from [Links.MODES], so new links show up here by themselves. */

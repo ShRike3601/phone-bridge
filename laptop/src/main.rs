@@ -19,12 +19,11 @@ fn main() {
         Some("view") => open_viewer(),
         Some("ring") => ring_phone().map(|_| println!("Ringing your phone. Stop it on the phone.")),
         Some("wifi-direct") => wifi_direct(),
-        Some("bt-audio") => btaudio::check(),
         Some("tray-preview") => Ok(tray::run()), // hidden: the tray alone, no server (testing)
         Some("revoke") if args.len() == 2 => revoke(&args[1]),
         Some("rotate-key") if args.get(1).map(String::as_str) == Some("--yes") => rotate_key(),
         Some("rotate-key") => Err("rotate-key makes a new laptop key and unpairs EVERY phone. Run: phone-bridge rotate-key --yes".into()),
-        _ => Err("usage: phone-bridge pair | install | uninstall | devices | send-to <name> | publish-app <apk> | view | ring | wifi-direct | bt-audio | revoke <name> | rotate-key --yes".into()),
+        _ => Err("usage: phone-bridge pair | install | uninstall | devices | send-to <name> | publish-app <apk> | view | ring | wifi-direct | revoke <name> | rotate-key --yes".into()),
     };
     if let Err(e) = r {
         eprintln!("{e}");

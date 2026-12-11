@@ -21,8 +21,6 @@ pub fn routes() -> Router {
         .route("/api/app-qr", get(app_qr))
         .route("/api/pause", post(|on: String| async move { set_pause(on == "1") }))
         .route("/api/autostart", post(autostart))
-        .route("/api/btaudio", post(|on: String| async move { tokio::task::spawn_blocking(move || crate::btaudio::set_enabled(on == "1")).await.ok(); StatusCode::NO_CONTENT }))
-        .route("/api/btaudio/connect", post(|| async { Json(tokio::task::spawn_blocking(crate::btaudio::open_all).await.unwrap_or(0)) }))
         .route("/api/tailscale", post(|on: String| async move {
             match tokio::task::spawn_blocking(move || crate::tailscale::set_managed(on == "1")).await {
                 Ok(Ok(())) => StatusCode::NO_CONTENT.into_response(),
@@ -60,7 +58,6 @@ async fn state() -> Json<serde_json::Value> {
         "paused": *crate::paused().borrow(),
         "sharing": crate::screen::sharing(),
         "autostart": crate::autostart(),
-        "btAudio": crate::btaudio::enabled(),
         "tailscale": { "installed": crate::tailscale::installed(), "onDemand": crate::tailscale::managed(), "running": tokio::task::spawn_blocking(crate::tailscale::running).await.unwrap_or(false) },
         "wifiDirect": crate::wifidirect::creds().map(|c| c.ssid).unwrap_or_default(),
         "phones": phones,

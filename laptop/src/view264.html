@@ -98,13 +98,6 @@
 <div id="screen"><p id="msg">Waiting for the phone to share its screen…</p><canvas hidden></canvas></div>
 <p id="note" hidden></p>
 <div id="bar">
-  <button data-key="back" title="Back (Esc or right-click)"><svg viewBox="0 0 20 20"><path d="M14 4 6 10l8 6z"/></svg></button>
-  <button data-key="home" title="Home (middle-click)"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6"/></svg></button>
-  <button data-key="recents" title="Recent apps"><svg viewBox="0 0 20 20"><rect x="4.5" y="4.5" width="11" height="11" rx="1.5"/></svg></button>
-  <span class="sep"></span>
-  <button data-key="voldown" title="Volume down"><svg viewBox="0 0 20 20"><path d="M3 8h3l4-3.5v11L6 12H3z"/><path d="M13 10h4"/></svg></button>
-  <button data-key="volup" title="Volume up"><svg viewBox="0 0 20 20"><path d="M3 8h3l4-3.5v11L6 12H3z"/><path d="M13 10h4M15 8v4"/></svg></button>
-  <span class="sep"></span>
   <button id="full" title="Full screen (F11; Esc to leave)"><svg viewBox="0 0 20 20"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg></button>
   <button id="shot" title="Save a screenshot to Downloads\Phone Bridge"><svg viewBox="0 0 20 20"><path d="M3 7h3l1.5-2h5L14 7h3v9H3z"/><circle cx="10" cy="11.5" r="2.8"/></svg></button>
 </div>
@@ -223,61 +216,7 @@ async function run() {
     }
   }
 }
-// Control: mouse and keyboard → lines for the phone (see _shared/protocol.md). Sent in order, one
-// request at a time; whatever piles up meanwhile goes in the next request.
-let queue = [], sending = false;
-function send(l) { queue.push(l); if (!sending) flush(); }
-async function flush() {
-  sending = true;
-  while (queue.length) { const b = queue.splice(0).join('\n'); try { await fetch('input', { method: 'POST', body: b }); } catch (e) {} }
-  sending = false;
-}
-// Pointer position as 0..1 of the phone screen (the canvas letterboxes it with object-fit: contain,
-// and may show only the cropped middle of the screen).
-function at(e) {
-  const r = cv.getBoundingClientRect(), s = Math.min(r.width / cv.width, r.height / cv.height);
-  const cx = (e.clientX - r.left - (r.width - cv.width * s) / 2) / s, cy = (e.clientY - r.top - (r.height - cv.height * s) / 2) / s;
-  const x = (crop.x + cx) / (fw || cv.width), y = (crop.y + cy) / (fh || cv.height);
-  return x.toFixed(4) + ' ' + y.toFixed(4);
-}
-let held = false, lastMove = 0;
-cv.addEventListener('pointerdown', e => {
-  if (e.button === 1) { send('key home'); e.preventDefault(); return; }
-  if (e.button !== 0) return;
-  held = true; cv.setPointerCapture(e.pointerId); send('down ' + at(e));
-});
-cv.addEventListener('pointermove', e => {
-  if (!held || e.timeStamp - lastMove < 16) return;
-  lastMove = e.timeStamp; send('move ' + at(e));
-});
-cv.addEventListener('pointerup', e => { if (held) { held = false; send('up ' + at(e)); } });
-cv.addEventListener('contextmenu', e => { e.preventDefault(); send('key back'); });
-let wheel = 0, wheelAt = null;
-cv.addEventListener('wheel', e => {
-  e.preventDefault();
-  if (!wheel) setTimeout(() => { send('scroll ' + wheelAt + ' ' + Math.max(-0.6, Math.min(0.6, wheel)).toFixed(3)); wheel = 0; }, 60);
-  wheel += e.deltaY / 800; wheelAt = at(e); // one notch ≈ 1/8 of the screen
-}, { passive: false });
-const keys = { Escape: 'back', Enter: 'enter', Backspace: 'backspace', Delete: 'delete', ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Tab: 'tab', Home: 'home' };
-const ctrlKeys = { a: 'selectall', c: 'copy', x: 'cut' }; // Ctrl+V arrives as a paste event below
-addEventListener('keydown', e => {
-  if (e.metaKey || e.altKey) return;
-  if (e.key === 'Escape' && document.fullscreenElement) return; // leaves full screen, not "back" on the phone
-  if (e.ctrlKey) { if (!ctrlKeys[e.key.toLowerCase()]) return; send('key ' + ctrlKeys[e.key.toLowerCase()]); e.preventDefault(); return; }
-  if (e.shiftKey && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) send('key shift-' + keys[e.key]);
-  else if (keys[e.key]) send('key ' + keys[e.key]);
-  else if (e.key.length === 1) send('text ' + e.key);
-  else return;
-  e.preventDefault();
-});
-addEventListener('paste', e => {
-  const t = e.clipboardData.getData('text');
-  t.split(/\r?\n/).forEach((l, i) => { if (i) send('key enter'); if (l) send('text ' + l); });
-});
-
-// Button bar: the phone's navigation keys, and a screenshot of the current frame saved on the laptop.
-for (const b of document.querySelectorAll('#bar button')) b.addEventListener('mousedown', e => e.preventDefault()); // keep typing going to the phone
-for (const b of document.querySelectorAll('#bar [data-key]')) b.addEventListener('click', () => send('key ' + b.dataset.key));
+// Screenshot button: saves a PNG of the current frame on the PC.
 document.getElementById('shot').addEventListener('click', () => {
   if (cv.hidden) return;
   const t = new Date(), p = n => String(n).padStart(2, '0');

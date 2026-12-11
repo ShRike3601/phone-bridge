@@ -19,8 +19,7 @@ Android). Uninstalling removes them.
 notifications; Windows keeps them in its notification list until they are dismissed or the PC restarts.
 Notifications an app marks as secret are never sent.
 
-**Permissions.** Each phone permission (storage, notifications, screen capture, accessibility for
-mouse and keyboard) is asked for only when you use the feature that needs it, and is used only for it.
+**Permissions.** Each phone permission (storage, notifications, screen capture, camera for QR pairing) is asked for only when you use the feature that needs it, and is used only for it.
 
 **Children.** Phone Bridge Link is not directed at children and collects nothing from anyone.
 

@@ -22,7 +22,7 @@ use windows::{
     },
 };
 
-use crate::{btaudio, log, notify, paused};
+use crate::{log, notify, paused};
 
 const WM_TRAY: u32 = WM_APP + 1;
 const WM_TIP: u32 = WM_APP + 2;
@@ -219,8 +219,6 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
 const SEND: usize = 1;
 const SCREEN: usize = 2;
 const PAIR: usize = 3;
-const AUDIO: usize = 4;
-const AUDIO_NOW: usize = 5;
 const PAUSE: usize = 6;
 const QUIT: usize = 7;
 const RING: usize = 8;
@@ -239,7 +237,6 @@ unsafe fn item(m: HMENU, id: usize, text: &str, enabled: bool, checked: bool) {
 
 /// The whole menu. To add an item: give it a new id above, append it here, and handle the id in `act`.
 unsafe fn build_menu(m: HMENU) {
-    let on = btaudio::enabled();
     item(m, OPEN, "Open Phone Bridge Link", true, false);
     let _ = SetMenuDefaultItem(m, OPEN as u32, 0);
     let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
@@ -247,9 +244,6 @@ unsafe fn build_menu(m: HMENU) {
     item(m, SCREEN, "Show phone screen", crate::screen::sharing(), false);
     item(m, RING, "Find my phone", true, false);
     item(m, PAIR, "Pair a phone…", true, false);
-    let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
-    item(m, AUDIO, "Play phone audio on this PC", true, on);
-    item(m, AUDIO_NOW, "Connect phone audio now", on, false);
     let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
     item(m, PAUSE, if *paused().borrow() { "Resume Phone Bridge Link" } else { "Pause Phone Bridge Link" }, true, false);
     item(m, QUIT, "Quit", true, false);
@@ -285,16 +279,6 @@ unsafe fn act(h: HWND, cmd: usize) {
             }
         }
         PAIR => crate::open_panel("#pair").unwrap_or_else(|e| log(&e)),
-        AUDIO => {
-            let on = !btaudio::enabled();
-            std::thread::spawn(move || btaudio::set_enabled(on));
-        }
-        AUDIO_NOW => {
-            std::thread::spawn(|| match btaudio::open_all() {
-                0 => notify("Phone audio not connected", "Is the phone paired over Bluetooth, nearby, with Bluetooth on?"),
-                _ => notify("Phone audio plays on this PC", "Switch back on the phone: Media output."),
-            });
-        }
         PAUSE => {
             let p = !*paused().borrow();
             paused().send_replace(p);

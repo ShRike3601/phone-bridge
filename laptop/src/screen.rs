@@ -88,8 +88,7 @@ async fn read_frames(body: Body, mut each: impl FnMut(Bytes)) -> StatusCode {
 }
 
 /// JPEG frames.
-pub async fn upload(axum::Extension(who): axum::Extension<crate::Caller>, body: Body) -> StatusCode {
-    *sharer().lock().unwrap() = Some(who.0);
+pub async fn upload(body: Body) -> StatusCode {
     started("view");
     let status = read_frames(body, |f| {
         frames().send_replace(f);
@@ -102,8 +101,7 @@ pub async fn upload(axum::Extension(who): axum::Extension<crate::Caller>, body: 
 
 /// H.264 packets: `[type: 0 config, 1 key, 2 delta][u64 time µs][Annex-B data]`; viewers also get
 /// `3` (no data) once the phone has really stopped, and close their window.
-pub async fn upload264(axum::Extension(who): axum::Extension<crate::Caller>, body: Body) -> StatusCode {
-    *sharer().lock().unwrap() = Some(who.0);
+pub async fn upload264(body: Body) -> StatusCode {
     let (tx, catchup) = video();
     let share = SHARES.fetch_add(1, Ordering::SeqCst) + 1;
     // A share that comes back within seconds is the phone switching links: the open window just
@@ -170,21 +168,6 @@ pub fn sharing() -> bool {
 /// Counts H.264 shares, so a stop can tell whether another share started since.
 static SHARES: AtomicU64 = AtomicU64::new(0);
 
-/// Laptop → phone control: lines like `tap 0.5 0.25` from the viewer window, relayed to the phone,
-/// which holds `GET /input` open while it shares. See `_shared/protocol.md` for the line format.
-fn input() -> &'static broadcast::Sender<String> {
-    static I: OnceLock<broadcast::Sender<String>> = OnceLock::new();
-    I.get_or_init(|| broadcast::channel(256).0)
-}
-
-/// Viewer → here. Only the page under the secret URL can post.
-async fn control(body: String) -> StatusCode {
-    for l in body.lines().filter(|l| !l.is_empty()) {
-        let _ = input().send(l.to_string()); // no phone listening: dropped, like a click on a frozen picture
-    }
-    StatusCode::NO_CONTENT
-}
-
 #[derive(serde::Deserialize)]
 struct ShotQ {
     name: String,
@@ -203,33 +186,6 @@ async fn shot(axum::extract::Query(q): axum::extract::Query<ShotQ>, body: Bytes)
     let shown = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     crate::notify("Screenshot saved", &format!(r"Downloads\Phone Bridge\{shown}"));
     StatusCode::NO_CONTENT
-}
-
-/// The phone whose screen is shown (token hash): only it gets the viewer's clicks and typing.
-fn sharer() -> &'static Mutex<Option<String>> {
-    static S: Mutex<Option<String>> = Mutex::new(None);
-    &S
-}
-
-/// Phone → here (authenticated): the control lines, one per line, for as long as it stays connected.
-pub async fn input_stream(axum::Extension(who): axum::Extension<crate::Caller>) -> Response {
-    let rx = input().subscribe();
-    let s = futures_util::stream::unfold((rx, who.0), |(mut rx, who)| async move {
-        loop {
-            match rx.recv().await {
-                Ok(_) if sharer().lock().unwrap().as_deref() != Some(&who) => continue, // typed text is for the sharing phone only
-                Ok(l) => return Some((Ok::<_, std::convert::Infallible>(Bytes::from(l + "
-")), (rx, who))),
-                Err(broadcast::error::RecvError::Lagged(_)) => continue, // old input is stale anyway
-                Err(broadcast::error::RecvError::Closed) => return None,
-            }
-        }
-    });
-    Response::builder()
-        .header(header::CONTENT_TYPE, "text/plain; charset=utf-8")
-        .header(header::CACHE_CONTROL, "no-store")
-        .body(Body::from_stream(s))
-        .unwrap()
 }
 
 const RESUME_WINDOW: std::time::Duration = std::time::Duration::from_secs(10);
@@ -256,7 +212,6 @@ pub async fn serve_viewer() -> std::io::Result<()> {
             .route("/stream", get(stream))
             .route("/view264", get(page264))
             .route("/stream264", get(stream264))
-            .route("/input", post(control))
             .route("/send", post(crate::outbox::send_local))
             .route("/drop", post(crate::outbox::drop_file))
             .route("/ring", post(crate::outbox::ring))

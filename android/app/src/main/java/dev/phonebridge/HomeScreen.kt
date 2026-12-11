@@ -49,7 +49,6 @@ fun MainActivity.homeView(animate: Boolean = false): View {
                 if (sharing) "Streaming live" else "Mirror phone to PC", sharing) { toggleShare() },
             tile(R.drawable.ic_send, "Send clipboard", "Copy to PC") { sendClip() },
             tile(R.drawable.ic_paste, "Get clipboard", "Pull from PC") { getClip() },
-            tile(R.drawable.ic_mouse, "PC control", if (Control.on) "Active" else "Mouse & keyboard", Control.on) { controlInfo() },
             tile(R.drawable.ic_notifications, "Notifications", if (mirror) "Mirroring on" else "Off", mirror) { toggleMirror() },
         )
         tiles.chunked(2).forEach { pair ->

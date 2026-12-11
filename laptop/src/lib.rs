@@ -28,7 +28,6 @@ use tower::ServiceExt;
 pub const SERVICE_TYPE: &str = "_phonebridge._tcp.local.";
 pub const PAIR_SECONDS: u64 = 300;
 
-pub mod btaudio;
 mod desk;
 mod notes;
 mod outbox;
@@ -423,7 +422,6 @@ pub async fn serve() -> Result<(), String> {
     std::thread::spawn(wifidirect::watch);
     std::thread::spawn(tray::run);
     std::thread::spawn(tailscale::watch);
-    std::thread::spawn(|| btaudio::set_enabled(btaudio::enabled()));
 
     let app = Router::new()
         .route("/roots", get(roots))
@@ -434,7 +432,6 @@ pub async fn serve() -> Result<(), String> {
         .route("/thumb", get(thumb))
         .route("/screen", post(screen::upload))
         .route("/screen264", post(screen::upload264))
-        .route("/input", get(screen::input_stream))
         .route("/events", get(outbox::events))
         .route("/outbox", get(outbox::take))
         .route("/outbox/done", post(outbox::done))

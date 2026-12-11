@@ -637,12 +637,6 @@
         <div class="grow"><div class="t">Start when I sign in</div><div class="s">Runs quietly in the background, with an icon in the taskbar corner</div></div>
         <label class="switch"><input type="checkbox" id="autostart" aria-label="Start when I sign in"><span></span></label>
       </div>
-      <div class="row">
-        <span class="tile"><svg viewBox="0 0 20 20"><path d="M3 8h3l4-3.5v11L6 12H3z"/><path d="M13.5 7.5a3.5 3.5 0 0 1 0 5M15.5 5.5a6.5 6.5 0 0 1 0 9"/></svg></span>
-        <div class="grow"><div class="t">Play phone audio on this PC</div><div class="s">After pairing the phone in Windows Bluetooth settings, pick this PC in the phone's Media output</div></div>
-        <button class="btn" id="bt-now">Connect now</button>
-        <label class="switch"><input type="checkbox" id="bt" aria-label="Play phone audio on this PC"><span></span></label>
-      </div>
     </div>
 
     <div class="reveal reveal-2">
@@ -751,7 +745,6 @@ async function load() {
   }
   $('pause').checked = S.paused;
   $('autostart').checked = S.autostart;
-  $('bt').checked = S.btAudio; $('bt-now').hidden = !S.btAudio;
   $('act-screen').setAttribute('aria-disabled', String(!S.sharing));
   $('act-screen-s').textContent = S.sharing ? 'Show the shared screen' : 'Start sharing on your phone first';
   const T = S.tailscale;
@@ -923,11 +916,6 @@ $('ts').onchange = async e => {
   load();
 };
 $('ts-now').onclick = () => api('tailscale/now', '').then(() => { toast('Tailscale is starting'); setTimeout(load, 3000); });
-$('bt').onchange = e => api('btaudio', e.target.checked ? 1 : 0).then(load);
-$('bt-now').onclick = async () => {
-  const n = await api('btaudio/connect', '').catch(() => 0);
-  toast(n ? 'Phone audio now plays on this PC' : 'No phone found. Pair it in Windows Bluetooth settings first.');
-};
 $('add-folder').onclick = () => api('folders/add', '').then(load, () => toast('Could not add the folder'));
 $('quit').onclick = async () => {
   if (!await confirmBox('Quit Phone Bridge Link?', 'Phones can’t connect until you open it again from the Start menu.', 'Quit')) return;
