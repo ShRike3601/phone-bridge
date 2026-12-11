@@ -46,6 +46,9 @@ class LinkService : Service() {
             running = true
             worker = Thread { loop(prefs) }.apply { start() }
             prefs.registerOnSharedPreferenceChangeListener(modeChanged)
+        } else if (i?.action == "retry") {
+            WifiDirect.resetCooldown()
+            Thread { worker?.interrupt() }.start()
         }
         return START_STICKY
     }
@@ -166,24 +169,32 @@ class LinkService : Service() {
     private fun notice(text: String, connected: Boolean): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val off = PendingIntent.getService(this, 1, Intent(this, LinkService::class.java).setAction("off"), PendingIntent.FLAG_IMMUTABLE)
+        val retry = PendingIntent.getService(this, 5, Intent(this, LinkService::class.java).setAction("retry"), PendingIntent.FLAG_IMMUTABLE)
         nm()
-        return Notification.Builder(this, "link")
+        val b = Notification.Builder(this, "link")
             .setSmallIcon(R.drawable.ic_fg)
             .setContentTitle(if (connected) "PC connected" else "PC not connected")
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "Disconnect", off).build())
-            .build()
+        if (connected) {
+            b.addAction(Notification.Action.Builder(null, "Disconnect", off).build())
+        } else {
+            b.addAction(Notification.Action.Builder(null, "Retry", retry).build())
+            b.addAction(Notification.Action.Builder(null, "Turn off", off).build())
+        }
+        return b.build()
     }
 
     private fun offNotice(): Notification {
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val on = PendingIntent.getBroadcast(this, 2, Intent(this, Reconnect::class.java), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, "link")
             .setSmallIcon(R.drawable.ic_fg)
-            .setContentTitle("Disconnected from PC")
-            .setContentText("The bridge is off: no network activity.")
-            .addAction(Notification.Action.Builder(null, "Reconnect", on).build())
+            .setContentTitle("Bridge is off")
+            .setContentText("No network activity. Tap Turn on to look for your PC.")
+            .setContentIntent(open)
+            .addAction(Notification.Action.Builder(null, "Turn on", on).build())
             .build()
     }
 
