@@ -40,7 +40,7 @@ object Ring {
         nm.createNotificationChannel(NotificationChannel("ring", "Find my phone", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) })
         val stop = PendingIntent.getBroadcast(c, 6, Intent(c, Stop::class.java), PendingIntent.FLAG_IMMUTABLE)
         nm.notify(ID, Notification.Builder(c, "ring").setSmallIcon(R.drawable.ic_fg)
-            .setContentTitle("Your laptop is looking for this phone")
+            .setContentTitle("Your PC is looking for this phone")
             .setContentText("Tap to stop ringing")
             .setContentIntent(stop).setDeleteIntent(stop).setAutoCancel(true)
             .addAction(Notification.Action.Builder(null, "Stop", stop).build())

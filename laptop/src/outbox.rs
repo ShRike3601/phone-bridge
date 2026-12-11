@@ -91,7 +91,7 @@ pub async fn send_local(body: String) -> StatusCode {
         if tx.receiver_count() > 0 {
             crate::notify("Sending to your phone", "It lands in Downloads › Phone Bridge on the phone.");
         } else {
-            crate::notify("Phone not connected", "It will be sent when Phone Bridge on the phone connects.");
+            crate::notify("Phone not connected", "It will be sent when Phone Bridge Link on the phone connects.");
         }
     }
     StatusCode::NO_CONTENT
@@ -236,11 +236,11 @@ pub fn ring_phone() -> Result<(), String> {
 
 /// POSTs to the running daemon's loopback viewer port, behind its per-run secret.
 fn post_local(route: &str, body: &str) -> Result<(), String> {
-    let base = std::fs::read_to_string(crate::state_dir().join("local.url")).map_err(|_| "Phone Bridge is not running".to_string())?;
+    let base = std::fs::read_to_string(crate::state_dir().join("local.url")).map_err(|_| "Phone Bridge Link is not running".to_string())?;
     let rest = base.strip_prefix("http://127.0.0.1:").ok_or("local.url looks wrong")?;
     let (port, path) = rest.split_once('/').ok_or("local.url looks wrong")?;
     let req = format!("POST /{path}{route} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
-    let mut s = std::net::TcpStream::connect(("127.0.0.1", port.parse::<u16>().map_err(|e| e.to_string())?)).map_err(|_| "Phone Bridge is not running".to_string())?;
+    let mut s = std::net::TcpStream::connect(("127.0.0.1", port.parse::<u16>().map_err(|e| e.to_string())?)).map_err(|_| "Phone Bridge Link is not running".to_string())?;
     use std::io::{Read, Write};
     s.write_all(req.as_bytes()).map_err(|e| e.to_string())?;
     let mut r = String::new();

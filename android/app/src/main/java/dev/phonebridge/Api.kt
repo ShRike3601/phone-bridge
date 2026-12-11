@@ -36,7 +36,7 @@ class Api(fingerprint: String, private val token: String?, private val port: Int
         cipher = c.cipherSuite
         if (code != 200 && !(from > 0 && code == 206)) {
             c.disconnect()
-            throw IOException(if (code == 401) "Not authorized: pair again" else "Laptop answered HTTP $code")
+            throw IOException(if (code == 401) "Not authorized: pair again" else "PC answered HTTP $code")
         }
         return c
     }
@@ -71,7 +71,7 @@ class Api(fingerprint: String, private val token: String?, private val port: Int
                 MessageDigest.getInstance("SHA-256").digest(chain[0].encoded),
                 Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP,
             )
-            if (got != fp) throw CertificateException("Laptop certificate does not match the paired one")
+            if (got != fp) throw CertificateException("PC certificate does not match the paired one")
         }
         override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = throw CertificateException()
         override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()

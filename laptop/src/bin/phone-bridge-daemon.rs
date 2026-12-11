@@ -30,7 +30,7 @@ async fn main() {
             let asked = phone_bridge::state_dir().join("firewall-asked");
             if phone_bridge::packaged() && !asked.exists() {
                 let _ = std::fs::write(&asked, "");
-                phone_bridge::notify("One question from Windows", "Allow Phone Bridge on the Wi-Fi Direct link, so your phone can reach this laptop directly.");
+                phone_bridge::notify("One question from Windows", "Allow Phone Bridge Link on the Wi-Fi Direct link, so your phone can reach this PC directly.");
                 tokio::task::spawn_blocking(phone_bridge::firewall_wifi_direct);
             }
         });

@@ -1,20 +1,99 @@
 <!doctype html>
-<title>Phone screen</title>
+<html lang="en">
+<meta charset="utf-8">
+<title>Phone Bridge Link — Screen</title>
 <!-- One sharp image per size: the window and taskbar pick the size they show (icon.svg alone came out blurry). -->
 <link rel="icon" href="icon.ico" sizes="16x16 20x20 24x24 32x32 40x40 48x48 64x64 96x96 128x128 256x256">
 <style>
-  body { margin: 0; background: #111; height: 100vh; display: flex; flex-direction: column; color: #aaa; font: 16px system-ui; overflow: hidden }
-  #screen { flex: 1; min-height: 0; display: grid; place-items: center }
+  @font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-weight: 200; font-display: swap; src: url('fonts/bricolage-200.ttf') format('truetype'); }
+  @font-face { font-family: 'Fraunces'; font-style: normal; font-weight: 800; font-display: swap; src: url('fonts/fraunces-800.ttf') format('truetype'); }
+  @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/jetbrains-400.ttf') format('truetype'); }
+
+  :root {
+    --bar: 52px;
+    --bg: #0F0E0D;
+    --deck: #1A1816;
+    --line: rgba(244, 239, 230, 0.12);
+    --ink: #F4EFE6;
+    --sub: #A29A8E;
+    --accent: #FF5A3D;
+  }
+  body {
+    margin: 0;
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(560px 360px at 50% 44%, rgba(255, 90, 61, 0.11), transparent 68%),
+      radial-gradient(rgba(244, 239, 230, 0.08) 1px, transparent 1px);
+    background-size: auto, 22px 22px;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    color: var(--sub);
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-weight: 200;
+    font-size: 15px;
+    overflow: hidden;
+  }
+  #screen { flex: 1; min-height: 0; display: grid; place-items: center; padding: 6px 0 }
+  #msg {
+    margin: 0;
+    text-align: center;
+    padding: 24px 32px;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: rgba(26, 24, 22, 0.84);
+    color: var(--ink);
+  }
+  #msg::before {
+    content: "LIVE STREAM";
+    display: block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
   canvas { width: 100vw; height: calc(100vh - var(--bar)); object-fit: contain }
-  :root { --bar: 44px }
-  #bar { height: var(--bar); display: flex; justify-content: center; gap: 28px; align-items: center; background: #1b1b1b }
-  #bar button { all: unset; width: 44px; height: 36px; display: grid; place-items: center; border-radius: 8px; color: #ddd; cursor: pointer }
-  #bar button:hover { background: #2c2c2c } #bar button:active { background: #3a3a3a }
-  #bar svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round }
-  #bar .sep { width: 1px; height: 22px; background: #333 }
+  #bar {
+    height: var(--bar);
+    display: flex;
+    justify-content: center;
+    gap: 18px;
+    align-items: center;
+    background: var(--deck);
+    border-top: 1px solid var(--line);
+  }
+  #bar button {
+    all: unset;
+    width: 44px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    color: var(--ink);
+    cursor: pointer;
+    transition: background .14s ease, color .14s ease;
+  }
+  #bar button:hover { background: rgba(255, 90, 61, 0.14); color: var(--accent) }
+  #bar button:active { background: rgba(255, 90, 61, 0.24) }
+  #bar svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round }
+  #bar .sep { width: 1px; height: 20px; background: var(--line) }
   :fullscreen { --bar: 0px } :fullscreen #bar { display: none } :fullscreen body { background: #000 }
-  #note { position: fixed; left: 50%; bottom: calc(var(--bar) + 16px); transform: translateX(-50%); background: #2c2c2c; color: #eee; padding: 8px 14px; border-radius: 8px; pointer-events: none }
-  body.over #screen { outline: 3px dashed #6aa0ff; outline-offset: -8px }
+  #note {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--bar) + 16px);
+    transform: translateX(-50%);
+    background: var(--deck);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    padding: 8px 16px;
+    border-radius: 99px;
+    pointer-events: none;
+  }
+  body.over #screen { outline: 2px dashed var(--accent); outline-offset: -10px }
 </style>
 <div id="screen"><p id="msg">Waiting for the phone to share its screen…</p><canvas hidden></canvas></div>
 <p id="note" hidden></p>

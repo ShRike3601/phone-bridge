@@ -264,6 +264,13 @@ pub async fn serve_viewer() -> std::io::Result<()> {
             .route("/icon.ico", get(|| async { ([(header::CONTENT_TYPE, "image/x-icon")], &include_bytes!("../assets/icon.ico")[..]) }))
             .route("/icon.png", get(|| async { ([(header::CONTENT_TYPE, "image/png")], &include_bytes!("../assets/icon.png")[..]) }))
             .route("/icon.svg", get(|| async { ([(header::CONTENT_TYPE, "image/svg+xml")], include_str!("../assets/icon.svg")) }))
+            .route("/fonts/bricolage-200.ttf", get(|| async { ([(header::CONTENT_TYPE, "font/ttf"), (header::CACHE_CONTROL, "public, max-age=31536000, immutable")], &include_bytes!("../assets/fonts/bricolage_extralight.ttf")[..]) }))
+            .route("/fonts/bricolage-400.ttf", get(|| async { ([(header::CONTENT_TYPE, "font/ttf"), (header::CACHE_CONTROL, "public, max-age=31536000, immutable")], &include_bytes!("../assets/fonts/bricolage_regular.ttf")[..]) }))
+            .route("/fonts/bricolage-800.ttf", get(|| async { ([(header::CONTENT_TYPE, "font/ttf"), (header::CACHE_CONTROL, "public, max-age=31536000, immutable")], &include_bytes!("../assets/fonts/bricolage_extrabold.ttf")[..]) }))
+            .route("/fonts/fraunces-200.ttf", get(|| async { ([(header::CONTENT_TYPE, "font/ttf"), (header::CACHE_CONTROL, "public, max-age=31536000, immutable")], &include_bytes!("../assets/fonts/fraunces_extralight.ttf")[..]) }))
+            .route("/fonts/fraunces-800.ttf", get(|| async { ([(header::CONTENT_TYPE, "font/ttf"), (header::CACHE_CONTROL, "public, max-age=31536000, immutable")], &include_bytes!("../assets/fonts/fraunces_extrabold.ttf")[..]) }))
+            .route("/fonts/jetbrains-400.ttf", get(|| async { ([(header::CONTENT_TYPE, "font/ttf"), (header::CACHE_CONTROL, "public, max-age=31536000, immutable")], &include_bytes!("../assets/fonts/jetbrains_mono_regular.ttf")[..]) }))
+            .route("/fonts/jetbrains-800.ttf", get(|| async { ([(header::CONTENT_TYPE, "font/ttf"), (header::CACHE_CONTROL, "public, max-age=31536000, immutable")], &include_bytes!("../assets/fonts/jetbrains_mono_extrabold.ttf")[..]) }))
             .merge(crate::panel::routes()),
     );
     let l = tokio::net::TcpListener::bind(("127.0.0.1", VIEWER_PORT)).await?;
@@ -272,11 +279,11 @@ pub async fn serve_viewer() -> std::io::Result<()> {
 
 async fn page() -> Html<&'static str> {
     Html(concat!(
-        "<!doctype html><title>Phone screen</title>",
+        "<!doctype html><title>Phone Bridge Link — Screen</title>",
         "<link rel=icon href=icon.ico sizes='16x16 20x20 24x24 32x32 40x40 48x48 64x64 96x96 128x128 256x256'>",
-        "<body style='margin:0;background:#111;height:100vh;display:grid;place-items:center'>",
+        "<body style='margin:0;background:#0F0E0D;height:100vh;display:grid;place-items:center'>",
         "<img src='stream' alt='Waiting for the phone to share its screen…' ",
-        "style='max-width:100vw;max-height:100vh;color:#aaa;font:16px system-ui'></body>"
+        "style='max-width:100vw;max-height:100vh;color:#9D9589;font:16px sans-serif'></body>"
     ))
 }
 

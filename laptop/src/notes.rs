@@ -148,7 +148,7 @@ pub(crate) fn show(title: &str, text: &str, reply_to: Option<(&str, &str, bool)>
     };
     let doc = XmlDocument::new()?;
     doc.LoadXml(&HSTRING::from(format!(
-        r#"<toast><visual><binding template="ToastGeneric"><text>{}</text><text>{}</text><text placement="attribution">via Phone Bridge</text></binding></visual>{actions}</toast>"#,
+        r#"<toast><visual><binding template="ToastGeneric"><text>{}</text><text>{}</text><text placement="attribution">via Phone Bridge Link</text></binding></visual>{actions}</toast>"#,
         xml(title),
         xml(text)
     )))?;

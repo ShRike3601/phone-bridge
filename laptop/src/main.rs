@@ -45,7 +45,7 @@ fn pair() -> Result<(), String> {
     let file = state_dir().join("pair.svg");
     fs::write(&file, svg).map_err(|e| e.to_string())?;
     let _ = Command::new("cmd").args(["/C", "start", ""]).arg(&file).status();
-    println!("Scan the QR with the Phone Bridge app (valid {} minutes, one use).", PAIR_SECONDS / 60);
+    println!("Scan the QR with the Phone Bridge Link app (valid {} minutes, one use).", PAIR_SECONDS / 60);
     println!("QR file: {}", file.display());
     println!("Or open this link on the phone: {link}");
     Ok(())
@@ -83,12 +83,12 @@ fn install() -> Result<(), String> {
     if !menu {
         eprintln!("warning: could not add \"Send to my phone\" to the right-click menu");
     }
-    // Start menu "Phone Bridge": opens its window, starting it first if it was quit.
+    // Start menu "Phone Bridge Link": opens its window, starting it first if it was quit.
     let lnk = start_menu_link()?;
-    let ps = format!("$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{}');$s.TargetPath='{}';$s.Arguments='open';$s.IconLocation='{}';$s.Description='Phone Bridge';$s.Save()",
+    let ps = format!("$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{}');$s.TargetPath='{}';$s.Arguments='open';$s.IconLocation='{}';$s.Description='Phone Bridge Link';$s.Save()",
         lnk.display(), exe.display(), icon.display());
     if !Command::new("powershell").args(["-NoProfile", "-Command", &ps]).output().is_ok_and(|o| o.status.success()) {
-        eprintln!("warning: could not add Phone Bridge to the Start menu");
+        eprintln!("warning: could not add Phone Bridge Link to the Start menu");
     }
     if !firewall_wifi_direct() {
         eprintln!("warning: no firewall rule for the Wi-Fi Direct link (admin prompt declined?); run install again to retry");
@@ -101,13 +101,16 @@ fn install() -> Result<(), String> {
 
 fn start_menu_link() -> Result<std::path::PathBuf, String> {
     let appdata = std::env::var_os("APPDATA").ok_or("APPDATA not set")?;
-    Ok(std::path::PathBuf::from(appdata).join(r"Microsoft\Windows\Start Menu\Programs\Phone Bridge.lnk"))
+    Ok(std::path::PathBuf::from(appdata).join(r"Microsoft\Windows\Start Menu\Programs\Phone Bridge Link.lnk"))
 }
 
 fn uninstall() -> Result<(), String> {
     let _ = Command::new("reg").args(["delete", RUN_KEY, "/v", "PhoneBridge", "/f"]).status();
     let _ = Command::new("reg").args(["delete", MENU_KEY, "/f"]).status();
     let _ = start_menu_link().map(fs::remove_file);
+    if let Some(appdata) = std::env::var_os("APPDATA") {
+        let _ = fs::remove_file(std::path::PathBuf::from(appdata).join(r"Microsoft\Windows\Start Menu\Programs\Phone Bridge.lnk"));
+    }
     let _ = Command::new("taskkill").args(["/IM", "phone-bridge-daemon.exe", "/F"]).status();
     println!("Removed from logon and stopped. Keys and paired devices stay in {}", state_dir().display());
     Ok(())
@@ -122,7 +125,7 @@ fn wifi_direct() -> Result<(), String> {
     println!("Group started.");
     std::thread::sleep(std::time::Duration::from_secs(5)); // the address appears a moment after the group
     match wifidirect::group_ipv4() {
-        Some(ip) => println!("Laptop address on the group: {ip}"),
+        Some(ip) => println!("PC address on the group: {ip}"),
         None => println!("No group address yet (Windows may assign it when the first phone joins)."),
     }
     std::thread::sleep(std::time::Duration::from_secs(15));
@@ -180,7 +183,7 @@ fn rotate_key() -> Result<(), String> {
     if let Ok(exe) = daemon_exe() {
         Command::new(exe).spawn().map_err(|e| e.to_string())?;
     }
-    println!("New laptop key (fingerprint {}…). All phones are unpaired: run `phone-bridge pair`.", &fingerprint(&id.cert)[..8]);
+    println!("New PC key (fingerprint {}…). All phones are unpaired: run `phone-bridge pair`.", &fingerprint(&id.cert)[..8]);
     Ok(())
 }
 

@@ -110,7 +110,7 @@ class ScreenService : Service() {
         val stop = PendingIntent.getService(this, 0, Intent(this, ScreenService::class.java).setAction("stop"), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, "share")
             .setSmallIcon(R.drawable.ic_fg)
-            .setContentTitle("Sharing screen with your laptop")
+            .setContentTitle("Sharing screen with your PC")
             .setContentText(text)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Stop", stop).build())
@@ -144,7 +144,7 @@ class ScreenService : Service() {
             val d = display
             if (d == null) display = proj.createVirtualDisplay("phone-bridge", size.first, size.second, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, null)
             else { d.resize(size.first, size.second, dpi); d.surface = surface }
-            say("Encrypted with TLS 1.3 · " + Links.name(h) + " · ${size.first}×${size.second} · up to $fps fps" + (if (Control.on) " · laptop can control" else "") + ". Tap Stop to end.")
+            say("Encrypted with TLS 1.3 · " + Links.name(h) + " · ${size.first}×${size.second} · up to $fps fps" + (if (Control.on) " · PC can control" else "") + ". Tap Stop to end.")
             relink = false
             turned = false
             try { streamH264(api, h, codec) } catch (e: Exception) { host = null } // link dropped: find the next one

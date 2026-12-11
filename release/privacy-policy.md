@@ -1,8 +1,8 @@
-# Phone Bridge privacy policy
+# Phone Bridge Link privacy policy
 
-Last updated: 8 December 2026
+Last updated: 11 December 2026
 
-Phone Bridge (the Windows app and the Android app) does not collect, store or send any personal
+Phone Bridge Link (the Windows app and the Android app) does not collect, store or send any personal
 data to its makers or to anyone else. There is no account, no analytics, no advertising and no server.
 
 **What moves, and where.** Files, screen images, clipboard text and notifications move only between
@@ -22,6 +22,6 @@ Notifications an app marks as secret are never sent.
 **Permissions.** Each phone permission (storage, notifications, screen capture, accessibility for
 mouse and keyboard) is asked for only when you use the feature that needs it, and is used only for it.
 
-**Children.** Phone Bridge is not directed at children and collects nothing from anyone.
+**Children.** Phone Bridge Link is not directed at children and collects nothing from anyone.
 
 **Contact.** Through the Store listing's support link.

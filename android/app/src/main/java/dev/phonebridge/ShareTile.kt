@@ -11,7 +11,7 @@ class ShareTile : TileService() {
     override fun onStartListening() {
         qsTile?.apply {
             state = if (ScreenService.active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-            label = if (ScreenService.active) "Stop sharing" else "Share to laptop"
+            label = if (ScreenService.active) "Stop sharing" else "Share to PC"
             updateTile()
         }
     }
@@ -19,7 +19,7 @@ class ShareTile : TileService() {
     override fun onClick() {
         if (ScreenService.active) {
             startService(Intent(this, ScreenService::class.java).setAction("stop"))
-            qsTile?.apply { state = Tile.STATE_INACTIVE; label = "Share to laptop"; updateTile() }
+            qsTile?.apply { state = Tile.STATE_INACTIVE; label = "Share to PC"; updateTile() }
             return
         }
         val i = Intent(this, MainActivity::class.java).setAction(MainActivity.ACTION_SHARE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

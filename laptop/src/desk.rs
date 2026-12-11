@@ -74,7 +74,7 @@ pub async fn info() -> Json<serde_json::Value> {
             };
             let mut l = text.lines().map(str::trim);
             let n = friendly_name(l.next().unwrap_or(""), l.next().unwrap_or(""));
-            if n.is_empty() { std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Laptop".into()) } else { n }
+            if n.is_empty() { std::env::var("COMPUTERNAME").unwrap_or_else(|_| "PC".into()) } else { n }
         })
         .await;
     Json(serde_json::json!({ "name": name, "host": host }))

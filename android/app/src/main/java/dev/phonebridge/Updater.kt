@@ -41,8 +41,8 @@ object Updater {
         nm.createNotificationChannel(NotificationChannel("update", "App updates", NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(c, 3, Intent(c, UpdateActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         nm.notify(ID, Notification.Builder(c, "update").setSmallIcon(R.drawable.ic_fg)
-            .setContentTitle("Phone Bridge update available")
-            .setContentText("Your laptop has a newer version. Tap to install.")
+            .setContentTitle("Phone Bridge Link update available")
+            .setContentText("Your PC has a newer version. Tap to install.")
             .setContentIntent(open).setAutoCancel(true).build())
     }
 

@@ -111,11 +111,11 @@ pub async fn pick_folder() -> Option<String> {
 
 fn tip() -> String {
     if *paused().borrow() {
-        return "Phone Bridge · paused".into();
+        return "Phone Bridge Link · paused".into();
     }
     match &STATUS.lock().unwrap().1 {
-        Some(s) => format!("Phone Bridge · {s}"),
-        None => "Phone Bridge · phone not connected".into(),
+        Some(s) => format!("Phone Bridge Link · {s}"),
+        None => "Phone Bridge Link · phone not connected".into(),
     }
 }
 
@@ -178,7 +178,7 @@ pub fn run() {
         let class = w!("PhoneBridgeTray");
         RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: inst, lpszClassName: class, ..Default::default() });
         // A hidden top-level window (not message-only), so it hears TaskbarCreated when Explorer restarts.
-        let Ok(h) = CreateWindowExW(WINDOW_EX_STYLE(0), class, w!("Phone Bridge"), WINDOW_STYLE(0), 0, 0, 0, 0, None, None, Some(inst), None) else {
+        let Ok(h) = CreateWindowExW(WINDOW_EX_STYLE(0), class, w!("Phone Bridge Link"), WINDOW_STYLE(0), 0, 0, 0, 0, None, None, Some(inst), None) else {
             return log("tray: could not create its window");
         };
         WINDOW.store(h.0 as isize, Ordering::Relaxed);
@@ -236,7 +236,7 @@ unsafe fn item(m: HMENU, id: usize, text: &str, enabled: bool, checked: bool) {
 /// The whole menu. To add an item: give it a new id above, append it here, and handle the id in `act`.
 unsafe fn build_menu(m: HMENU) {
     let on = btaudio::enabled();
-    item(m, OPEN, "Open Phone Bridge", true, false);
+    item(m, OPEN, "Open Phone Bridge Link", true, false);
     let _ = SetMenuDefaultItem(m, OPEN as u32, 0);
     let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
     item(m, SEND, "Send files to phone…", true, false);
@@ -244,10 +244,10 @@ unsafe fn build_menu(m: HMENU) {
     item(m, RING, "Find my phone", true, false);
     item(m, PAIR, "Pair a phone…", true, false);
     let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
-    item(m, AUDIO, "Play phone audio on this laptop", true, on);
+    item(m, AUDIO, "Play phone audio on this PC", true, on);
     item(m, AUDIO_NOW, "Connect phone audio now", on, false);
     let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
-    item(m, PAUSE, if *paused().borrow() { "Resume Phone Bridge" } else { "Pause Phone Bridge" }, true, false);
+    item(m, PAUSE, if *paused().borrow() { "Resume Phone Bridge Link" } else { "Pause Phone Bridge Link" }, true, false);
     item(m, QUIT, "Quit", true, false);
 }
 
@@ -288,7 +288,7 @@ unsafe fn act(h: HWND, cmd: usize) {
         AUDIO_NOW => {
             std::thread::spawn(|| match btaudio::open_all() {
                 0 => notify("Phone audio not connected", "Is the phone paired over Bluetooth, nearby, with Bluetooth on?"),
-                _ => notify("Phone audio plays on this laptop", "Switch back on the phone: Media output."),
+                _ => notify("Phone audio plays on this PC", "Switch back on the phone: Media output."),
             });
         }
         PAUSE => {

@@ -1,4 +1,4 @@
-//! The Phone Bridge window on the laptop (Start menu, tray): status, paired phones, shared folders
+//! The Phone Bridge Link window on the laptop (Start menu, tray): status, paired phones, shared folders
 //! and settings. Served on the loopback viewer port behind its per-run secret, like the screen
 //! viewer, so only this laptop's user can open it; it changes the same files the CLI does.
 
@@ -12,10 +12,13 @@ use serde_json::json;
 
 use crate::{load_devices, save_devices, Config};
 
+const ANDROID_APK_URL: &str = "https://github.com/ShRike3601/phone-bridge/releases/latest/download/PhoneBridgeLink.apk";
+
 pub fn routes() -> Router {
     Router::new()
         .route("/app", get(|| async { Html(include_str!("panel.html")) }))
         .route("/api/state", get(state))
+        .route("/api/app-qr", get(app_qr))
         .route("/api/pause", post(|on: String| async move { set_pause(on == "1") }))
         .route("/api/autostart", post(autostart))
         .route("/api/btaudio", post(|on: String| async move { tokio::task::spawn_blocking(move || crate::btaudio::set_enabled(on == "1")).await.ok(); StatusCode::NO_CONTENT }))
@@ -106,6 +109,16 @@ async fn pair() -> Response {
     match crate::new_pairing() {
         Ok((_, svg)) => Json(json!({ "svg": svg, "seconds": crate::PAIR_SECONDS })).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+    }
+}
+
+async fn app_qr() -> Response {
+    match qrcode::QrCode::new(ANDROID_APK_URL) {
+        Ok(c) => {
+            let svg = c.render::<qrcode::render::svg::Color>().min_dimensions(280, 280).build();
+            Json(json!({ "url": ANDROID_APK_URL, "svg": svg })).into_response()
+        }
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     }
 }
 

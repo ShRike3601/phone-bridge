@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="22 22 64 64">
   <!-- Same art as the Android icon (android/app/src/main/res/drawable/ic_fg.xml): phone linked to a laptop. -->
-  <rect x="22" y="22" width="64" height="64" rx="14" fill="#1E5EFF"/>
+  <rect x="22" y="22" width="64" height="64" rx="14" fill="#D9381E"/>
   <path fill="#fff" d="M30,36h14a3,3 0 0 1 3,3v30a3,3 0 0 1 -3,3h-14a3,3 0 0 1 -3,-3v-30a3,3 0 0 1 3,-3z"/>
-  <path fill="#1E5EFF" d="M30,40h14v26h-14z"/>
+  <path fill="#D9381E" d="M30,40h14v26h-14z"/>
   <path fill="#fff" d="M58,44h20a2,2 0 0 1 2,2v18h-24v-18a2,2 0 0 1 2,-2z"/>
-  <path fill="#1E5EFF" d="M60,47h16v14h-16z"/>
+  <path fill="#D9381E" d="M60,47h16v14h-16z"/>
   <path fill="#fff" d="M53,66h30l-2,4h-26z"/>
   <path stroke="#fff" stroke-width="3" stroke-linecap="round" d="M48,54h7"/>
 </svg>

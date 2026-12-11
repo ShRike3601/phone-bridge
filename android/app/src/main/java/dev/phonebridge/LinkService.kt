@@ -23,6 +23,8 @@ import java.io.IOException
 class LinkService : Service() {
     @Volatile private var running = false
     @Volatile private var conn: java.net.HttpURLConnection? = null
+    @Volatile private var lastText = "Looking for your PC…"
+    @Volatile private var lastConnected = false
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -30,6 +32,7 @@ class LinkService : Service() {
         val prefs = getSharedPreferences("pb", MODE_PRIVATE)
         if (i?.action == "off") {
             prefs.edit().putBoolean("on", false).apply()
+            lastConnected = false; lastText = "Looking for your PC…"
             if (ScreenService.active) startService(Intent(this, ScreenService::class.java).setAction("stop"))
             stopSelf()
             nm().notify(OFF_ID, offNotice())
@@ -37,7 +40,7 @@ class LinkService : Service() {
         }
         if (!prefs.getBoolean("on", true) || prefs.getString("fp", "").isNullOrEmpty()) { stopSelf(); return START_NOT_STICKY }
         nm().cancel(OFF_ID)
-        startForeground(ID, notice("Looking for your laptop…", false), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        startForeground(ID, notice(lastText, lastConnected), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         if (android.os.Build.VERSION.SDK_INT >= 31) Links.directFirst = getSystemService(android.net.wifi.WifiManager::class.java).isStaConcurrencyForLocalOnlyConnectionsSupported
         if (!running) {
             running = true
@@ -56,6 +59,7 @@ class LinkService : Service() {
 
     override fun onDestroy() {
         running = false
+        lastConnected = false; lastText = "Looking for your PC…"
         Tailscale.home(this)
         getSharedPreferences("pb", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(modeChanged)
         WifiDirect.release(this)
@@ -78,9 +82,9 @@ class LinkService : Service() {
                 val away = Tailscale.away(this, prefs)
                 say(when {
                     away != null -> away
-                    Links.mode(prefs) != "wifidirect" -> "Laptop not reachable · trying again"
+                    Links.mode(prefs) != "wifidirect" -> "PC not reachable · trying again"
                     vpn -> "Tailscale is on: it blocks Wi-Fi Direct · turn Tailscale off, or use Automatic"
-                    else -> "Waiting for the laptop's Wi-Fi Direct network"
+                    else -> "Waiting for the PC's Wi-Fi Direct network"
                 }, false)
                 try { Thread.sleep(wait) } catch (e: InterruptedException) { wait = 5_000L; continue } // link mode changed: look now
                 wait = minOf(wait * 2, 60_000) // far from home: try less often to save battery
@@ -105,6 +109,7 @@ class LinkService : Service() {
                 if (!running) throw IOException("stopped")
                 // Every keep-alive (20 s): if a better link answers twice in a row (home again, cable in), reconnect over it.
                 if (l == "ping") {
+                    if (!lastConnected) connected(host)
                     hits = if (Links.better(prefs, host).any { Links.answers(this, prefs, api, it) }) hits + 1 else 0
                     if (hits >= Links.UPGRADE_AFTER) throw IOException("better link")
                 }
@@ -147,18 +152,22 @@ class LinkService : Service() {
         contentResolver.update(u, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
         api.post(host, "/outbox/done?id=" + enc(id), "")
         nm().notify(RECEIVED_ID, Notification.Builder(this, "received").setSmallIcon(R.drawable.ic_fg)
-            .setContentTitle("Received from laptop").setContentText("${parts.joinToString("/")} → $rel").setAutoCancel(true).build())
+            .setContentTitle("Received from PC").setContentText("${parts.joinToString("/")} → $rel").setAutoCancel(true).build())
         connected(host)
     }
 
     private fun connected(host: String) = say("Connected · " + Links.name(host) + " · encrypted (TLS 1.3)", true)
 
     private fun nm(): NotificationManager = getSystemService(NotificationManager::class.java).apply {
-        createNotificationChannel(NotificationChannel("link", "Laptop connection", NotificationManager.IMPORTANCE_LOW))
-        createNotificationChannel(NotificationChannel("received", "Files from laptop", NotificationManager.IMPORTANCE_DEFAULT))
+        createNotificationChannel(NotificationChannel("link", "PC connection", NotificationManager.IMPORTANCE_LOW))
+        createNotificationChannel(NotificationChannel("received", "Files from PC", NotificationManager.IMPORTANCE_DEFAULT))
     }
 
-    private fun say(text: String, connected: Boolean) { if (running) nm().notify(ID, notice(text, connected)) }
+    private fun say(text: String, connected: Boolean) {
+        lastText = text
+        lastConnected = connected
+        if (running) nm().notify(ID, notice(text, connected))
+    }
 
     private fun notice(text: String, connected: Boolean): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -166,7 +175,7 @@ class LinkService : Service() {
         nm()
         return Notification.Builder(this, "link")
             .setSmallIcon(R.drawable.ic_fg)
-            .setContentTitle(if (connected) "Laptop connected" else "Laptop not connected")
+            .setContentTitle(if (connected) "PC connected" else "PC not connected")
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)
@@ -178,7 +187,7 @@ class LinkService : Service() {
         val on = PendingIntent.getBroadcast(this, 2, Intent(this, Reconnect::class.java), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, "link")
             .setSmallIcon(R.drawable.ic_fg)
-            .setContentTitle("Disconnected from laptop")
+            .setContentTitle("Disconnected from PC")
             .setContentText("The bridge is off: no network activity.")
             .addAction(Notification.Action.Builder(null, "Reconnect", on).build())
             .build()

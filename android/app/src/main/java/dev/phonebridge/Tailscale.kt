@@ -44,11 +44,11 @@ object Tailscale {
             send(c, CONNECT)
             prefs(c).edit().putBoolean("ts_mine", true).apply()
             since = now; prompted = false
-            return "Away from your laptop · turning on Tailscale"
+            return "Away from your PC · turning on Tailscale"
         }
         if (!vpn && now - since > 20_000 && !prompted) { prompt(c); prompted = true } // Android held the broadcast back
         if (now - since > GIVE_UP_MS) { home(c); restUntil = now + REST_MS; return null }
-        return if (vpn) "Away from your laptop · trying over Tailscale" else "Tap the notification to turn on Tailscale"
+        return if (vpn) "Away from your PC · trying over Tailscale" else "Tap the notification to turn on Tailscale"
     }
 
     /** A home link answers, or the bridge is off: turn off what we turned on. */
@@ -67,9 +67,9 @@ object Tailscale {
         val i = Intent(CONNECT).setPackage(PKG).takeIf { c.packageManager.resolveActivity(it, 0) != null }
             ?: c.packageManager.getLaunchIntentForPackage(PKG) ?: return
         val nm = c.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("away", "Away from the laptop", NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel("away", "Away from your PC", NotificationManager.IMPORTANCE_DEFAULT))
         nm.notify(ID, Notification.Builder(c, "away").setSmallIcon(R.drawable.ic_fg)
-            .setContentTitle("Away from your laptop")
+            .setContentTitle("Away from your PC")
             .setContentText("Tap to turn on Tailscale and reach it from here")
             .setContentIntent(PendingIntent.getActivity(c, 7, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE))
             .setAutoCancel(true).build())

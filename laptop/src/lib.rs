@@ -121,7 +121,7 @@ fn startup_task() -> windows::core::Result<windows::ApplicationModel::StartupTas
     windows::ApplicationModel::StartupTask::GetAsync(&windows::core::HSTRING::from("PhoneBridge"))?.join()
 }
 
-/// Tray "Pause Phone Bridge": while true, phones get 503 (not 401, which tells them to pair again)
+/// Tray "Pause Phone Bridge Link": while true, phones get 503 (not 401, which tells them to pair again)
 /// and open `/events` streams end, so nothing reaches the laptop until Resume.
 pub fn paused() -> &'static tokio::sync::watch::Sender<bool> {
     static P: std::sync::OnceLock<tokio::sync::watch::Sender<bool>> = std::sync::OnceLock::new();
@@ -130,7 +130,7 @@ pub fn paused() -> &'static tokio::sync::watch::Sender<bool> {
 
 /// Reopens the screen-share viewer of the current share (`phone-bridge view`, tray).
 pub fn open_viewer() -> Result<(), String> {
-    let url = fs::read_to_string(state_dir().join("viewer.url")).map_err(|_| "no screen share yet since the laptop started".to_string())?;
+    let url = fs::read_to_string(state_dir().join("viewer.url")).map_err(|_| "no screen share yet since this PC started".to_string())?;
     if !url.starts_with("http://127.0.0.1:") {
         return Err("viewer.url looks wrong; start a new share from the phone".into());
     }
@@ -184,13 +184,15 @@ pub fn set_autostart(on: bool, exe: &Path) -> bool {
 }
 
 /// Windows classes the Wi-Fi Direct group as an unidentified (Public) network, where the Private-only
-/// rule does not apply. This rule opens only the Phone Bridge port and only between addresses of the
+/// rule does not apply. This rule opens only the Phone Bridge Link port and only between addresses of the
 /// group's own subnet, so other public networks stay closed. Needs one admin (UAC) prompt, once.
 pub fn firewall_wifi_direct() -> bool {
     use std::os::windows::process::CommandExt;
-    const NAME: &str = "Phone Bridge (Wi-Fi Direct)";
+    const NAME: &str = "Phone Bridge Link (Wi-Fi Direct)";
+    const LEGACY_NAME: &str = "Phone Bridge (Wi-Fi Direct)";
     let has = std::process::Command::new("netsh").args(["advfirewall", "firewall", "show", "rule"]).arg(format!("name={NAME}")).creation_flags(0x0800_0000).output();
-    if has.is_ok_and(|o| o.status.success()) {
+    let has_legacy = std::process::Command::new("netsh").args(["advfirewall", "firewall", "show", "rule"]).arg(format!("name={LEGACY_NAME}")).creation_flags(0x0800_0000).output();
+    if has.is_ok_and(|o| o.status.success()) || has_legacy.is_ok_and(|o| o.status.success()) {
         return true;
     }
     let Ok(port) = Config::load().map(|c| c.port) else { return false };
@@ -211,10 +213,10 @@ fn reg(args: &[&str]) -> bool {
     std::process::Command::new("reg").args(args).creation_flags(0x0800_0000).output().is_ok_and(|o| o.status.success())
 }
 
-/// The Phone Bridge window (Start menu, tray), on the loopback viewer port behind its secret.
+/// The Phone Bridge Link window (Start menu, tray), on the loopback viewer port behind its secret.
 /// `page` picks a section: "" (home) or e.g. "#pair".
 pub fn open_panel(page: &str) -> Result<(), String> {
-    let base = fs::read_to_string(state_dir().join("local.url")).map_err(|_| "Phone Bridge is not running".to_string())?;
+    let base = fs::read_to_string(state_dir().join("local.url")).map_err(|_| "Phone Bridge Link is not running".to_string())?;
     open_window(&format!("{base}app{page}"));
     Ok(())
 }
@@ -512,7 +514,7 @@ async fn pair(Json(r): Json<PairReq>) -> Result<Json<serde_json::Value>, StatusC
     }
     save_devices(&devs).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     log(&format!("paired {}", name.replace(char::is_control, " ")));
-    notify("New phone paired", &format!("{name} can now browse your shared folders. Remove it in the Phone Bridge window."));
+    notify("New phone paired", &format!("{name} can now browse your shared folders. Remove it in the Phone Bridge Link window."));
     Ok(Json(serde_json::json!({ "token": token })))
 }
 

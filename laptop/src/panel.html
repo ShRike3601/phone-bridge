@@ -1,118 +1,508 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<title>Phone Bridge</title>
+<title>Phone Bridge Link</title>
 <link rel="icon" href="icon.ico" sizes="16x16 20x20 24x24 32x32 40x40 48x48 64x64 96x96 128x128 256x256">
 <meta name="color-scheme" content="light dark">
 <style>
-  /* Same palette as the phone app (android res/values*/colors.xml). */
+  @font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-weight: 200; font-display: swap; src: url('fonts/bricolage-200.ttf') format('truetype'); }
+  @font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/bricolage-400.ttf') format('truetype'); }
+  @font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-weight: 800; font-display: swap; src: url('fonts/bricolage-800.ttf') format('truetype'); }
+  @font-face { font-family: 'Fraunces'; font-style: normal; font-weight: 200; font-display: swap; src: url('fonts/fraunces-200.ttf') format('truetype'); }
+  @font-face { font-family: 'Fraunces'; font-style: normal; font-weight: 800; font-display: swap; src: url('fonts/fraunces-800.ttf') format('truetype'); }
+  @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/jetbrains-400.ttf') format('truetype'); }
+  @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 800; font-display: swap; src: url('fonts/jetbrains-800.ttf') format('truetype'); }
+
+  /* Palette tokens (matched in android res/values*/colors.xml): Warm Alabaster / Deep Charcoal + Signal Vermilion. */
   :root {
-    --bg: #F3F5FA; --card: #FFFFFF; --text: #14171C; --sub: #5C6370; --line: #E3E6EC;
-    --accent: #1E5EFF; --on-accent: #FFFFFF; --hero: #E4EBFF; --good: #16823B; --good-bg: #DDF3E5;
-    --danger: #C62828; --danger-bg: #FBE4E4; --hover: rgba(20, 23, 28, .05); --shadow: 0 1px 2px rgba(20, 23, 28, .06);
+    --bg: #F5F1E8;
+    --bg-stone: #EBE4D5;
+    --card: #FCFBF8;
+    --nav: rgba(245, 241, 232, 0.84);
+    --text: #171614;
+    --sub: #655E54;
+    --line: rgba(23, 22, 20, 0.11);
+    --grid-line: rgba(23, 22, 20, 0.045);
+    --accent: #D9381E;
+    --accent-soft: rgba(217, 56, 30, 0.11);
+    --on-accent: #FCFBF8;
+    --hero-bg: #181614;
+    --hero-ink: #F5F1E8;
+    --hero-sub: #B7AFA3;
+    --hero-line: rgba(245, 241, 232, 0.14);
+    --good: #18864B;
+    --good-bg: rgba(24, 134, 75, 0.13);
+    --danger: #B9241B;
+    --danger-bg: rgba(185, 36, 27, 0.11);
+    --hover: rgba(23, 22, 20, 0.05);
+    --shadow: 0 1px 2px rgba(23, 22, 20, 0.05), 0 10px 28px -14px rgba(23, 22, 20, 0.14);
+    --font-body: 'Bricolage Grotesque', sans-serif;
+    --font-display: 'Fraunces', serif;
+    --font-mono: 'JetBrains Mono', monospace;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #0F1115; --card: #1B1E24; --text: #ECEEF2; --sub: #9AA1AD; --line: #2A2E36;
-      --accent: #86A8FF; --on-accent: #0B1A40; --hero: #1A2547; --good: #6FD99A; --good-bg: #17331F;
-      --danger: #FF8A80; --danger-bg: #3A1D1D; --hover: rgba(255, 255, 255, .06); --shadow: none;
+      --bg: #11100E;
+      --bg-stone: #181613;
+      --card: #1B1916;
+      --nav: rgba(17, 16, 14, 0.86);
+      --text: #F4EFE6;
+      --sub: #A29A8E;
+      --line: rgba(244, 239, 230, 0.11);
+      --grid-line: rgba(244, 239, 230, 0.04);
+      --accent: #FF5A3D;
+      --accent-soft: rgba(255, 90, 61, 0.14);
+      --on-accent: #140906;
+      --hero-bg: #1E1B18;
+      --hero-ink: #F4EFE6;
+      --hero-sub: #ACA396;
+      --hero-line: rgba(244, 239, 230, 0.12);
+      --good: #5BE093;
+      --good-bg: rgba(91, 224, 147, 0.15);
+      --danger: #FF7B70;
+      --danger-bg: rgba(255, 123, 112, 0.15);
+      --hover: rgba(244, 239, 230, 0.06);
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 32px -14px rgba(0, 0, 0, 0.65);
     }
   }
+
   * { box-sizing: border-box }
   [hidden] { display: none !important }
   html, body { height: 100% }
-  body { margin: 0; display: flex; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased }
+  body {
+    margin: 0;
+    display: flex;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-weight: 400;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(900px 520px at 88% -8%, var(--accent-soft), transparent 62%),
+      radial-gradient(640px 440px at 14% 108%, var(--bg-stone), transparent 65%),
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+    background-size: auto, auto, 32px 32px, 32px 32px;
+  }
   button, input { font: inherit; color: inherit }
-  svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none }
+  svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; flex: none }
 
-  nav { width: 232px; flex: none; padding: 20px 12px; display: flex; flex-direction: column; gap: 2px }
-  .brand { display: flex; align-items: center; gap: 10px; padding: 4px 12px 20px; font-size: 15px; font-weight: 600 }
-  .brand img { width: 28px; height: 28px }
-  nav a { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 8px; color: var(--text); text-decoration: none; position: relative }
-  nav a:hover { background: var(--hover) }
-  nav a.on { background: var(--card); box-shadow: var(--shadow); font-weight: 600 }
-  nav a.on::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--accent) }
+  /* Sidebar rail */
+  nav {
+    width: 248px;
+    flex: none;
+    padding: 24px 14px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: var(--nav);
+    backdrop-filter: blur(10px);
+    border-right: 1px solid var(--line);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 10px 22px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: var(--hero-bg);
+    border: 1px solid var(--line);
+    display: grid;
+    place-items: center;
+    padding: 5px;
+    flex: none;
+  }
+  .brand-mark img { width: 22px; height: 22px; display: block }
+  .brand-name {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 15px;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+  .brand-tag {
+    font-family: var(--font-mono);
+    font-weight: 400;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--sub);
+    margin-top: 2px;
+  }
+  nav a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    color: var(--sub);
+    text-decoration: none;
+    font-weight: 400;
+    position: relative;
+    transition: background .15s ease, color .15s ease;
+  }
+  nav a:hover { background: var(--hover); color: var(--text) }
+  nav a.on {
+    background: var(--card);
+    color: var(--text);
+    font-weight: 800;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--line);
+  }
+  nav a.on svg { color: var(--accent) }
+  nav a.on::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 9px;
+    bottom: 9px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--accent);
+  }
   nav .grow { flex: 1 }
-  nav .ver { padding: 0 12px; color: var(--sub); font-size: 12px }
+  nav .ver {
+    padding: 10px 12px 0;
+    border-top: 1px solid var(--line);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--sub);
+    letter-spacing: 0.04em;
+  }
 
-  main { flex: 1; overflow-y: auto; padding: 28px 40px 48px }
-  .page { max-width: 760px; margin: 0 auto; display: none }
+  /* Main canvas */
+  main { flex: 1; overflow-y: auto; padding: 34px 44px 56px }
+  .page { max-width: 800px; margin: 0 auto; display: none }
   .page.on { display: block }
-  h1 { font-size: 26px; font-weight: 600; margin: 0 0 20px; letter-spacing: -.2px }
-  h2 { font-size: 14px; font-weight: 600; margin: 28px 0 8px }
-  p.lead { color: var(--sub); margin: -12px 0 20px }
 
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow) }
+  @keyframes revealUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .page.on .reveal {
+    animation: revealUp 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .page.on .reveal-1 { animation-delay: 0.04s }
+  .page.on .reveal-2 { animation-delay: 0.11s }
+  .page.on .reveal-3 { animation-delay: 0.18s }
+  @media (prefers-reduced-motion: reduce) {
+    .page.on .reveal { animation: none }
+  }
+
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 6px;
+  }
+  h1 {
+    font-family: var(--font-display);
+    font-size: 44px;
+    font-weight: 800;
+    line-height: 1.02;
+    margin: 0 0 18px;
+    letter-spacing: -0.03em;
+  }
+  h2 {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--sub);
+    margin: 30px 0 10px;
+  }
+  p.lead {
+    color: var(--sub);
+    font-weight: 200;
+    font-size: 15px;
+    margin: -8px 0 22px;
+    max-width: 60ch;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+  }
   .rows > .row + .row { border-top: 1px solid var(--line) }
-  .row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; min-height: 64px }
+  .row { display: flex; align-items: center; gap: 15px; padding: 15px 18px; min-height: 68px }
   .row .grow { flex: 1; min-width: 0 }
-  .row .t { font-weight: 600 }
-  .row .s { color: var(--sub); font-size: 13px }
-  .row .s.path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-  .tile { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--hero); color: var(--accent); flex: none }
+  .row .t { font-weight: 800; font-size: 14px; letter-spacing: -0.01em }
+  .row .s { color: var(--sub); font-weight: 200; font-size: 13px; margin-top: 1px }
+  .row .s.path {
+    font-family: var(--font-mono);
+    font-weight: 400;
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tile {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    background: var(--accent-soft);
+    color: var(--accent);
+    flex: none;
+  }
 
-  .hero { display: flex; align-items: center; gap: 20px; padding: 24px; background: var(--hero); border: none }
-  .hero .ph { width: 56px; height: 56px; border-radius: 16px; background: var(--card); display: grid; place-items: center; color: var(--accent) }
+  /* Atmospheric hero */
+  .hero {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    padding: 28px 28px;
+    border-radius: 20px;
+    color: var(--hero-ink);
+    border: 1px solid var(--hero-line);
+    background-color: var(--hero-bg);
+    background-image:
+      radial-gradient(420px 260px at 94% 12%, rgba(255, 90, 61, 0.28), transparent 64%),
+      radial-gradient(360px 260px at 8% 110%, rgba(217, 56, 30, 0.16), transparent 60%),
+      radial-gradient(rgba(245, 241, 232, 0.12) 1px, transparent 1px);
+    background-size: auto, auto, 18px 18px;
+    box-shadow: 0 22px 46px -22px rgba(17, 16, 14, 0.55);
+  }
+  .hero .ph {
+    width: 62px;
+    height: 62px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--hero-line);
+    display: grid;
+    place-items: center;
+    color: #FF6B4E;
+    flex: none;
+  }
   .hero .ph svg { width: 28px; height: 28px }
-  .hero .t { font-size: 18px; font-weight: 600 }
-  .hero .s { color: var(--sub) }
-  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; background: var(--card); color: var(--sub) }
+  .hero .hero-kicker {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--hero-sub);
+    margin-bottom: 4px;
+  }
+  .hero .t {
+    font-family: var(--font-display);
+    font-size: 30px;
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    color: var(--hero-ink);
+  }
+  .hero .s {
+    color: var(--hero-sub);
+    font-weight: 200;
+    font-size: 13.5px;
+    margin-top: 5px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border-radius: 99px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--hero-line);
+    color: var(--hero-sub);
+    flex: none;
+  }
   .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor }
-  .pill.good { background: var(--good-bg); color: var(--good) }
+  .pill.good {
+    background: rgba(91, 224, 147, 0.16);
+    border-color: rgba(91, 224, 147, 0.35);
+    color: #77EEAA;
+  }
 
-  .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px }
-  .action { all: unset; box-sizing: border-box; cursor: pointer; padding: 16px; display: flex; flex-direction: column; gap: 10px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow) }
-  .action:hover { border-color: var(--accent) }
+  /* Primary 3-up action deck */
+  .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 16px }
+  .action {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border-radius: 16px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    transition: border-color .16s ease, transform .16s ease;
+  }
+  .action:hover { border-color: var(--accent); transform: translateY(-2px) }
   .action:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
-  .action[aria-disabled="true"] { cursor: default; opacity: .55 }
+  .action[aria-disabled="true"] { cursor: default; opacity: .5; transform: none }
   .action[aria-disabled="true"]:hover { border-color: var(--line) }
-  .action .t { font-weight: 600 }
-  .action .s { color: var(--sub); font-size: 13px }
+  .action .t { font-weight: 800; font-size: 15px; letter-spacing: -0.01em }
+  .action .s { color: var(--sub); font-weight: 200; font-size: 12.5px }
 
-  .btn { cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); font-weight: 600; white-space: nowrap }
+  .btn {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 15px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    font-weight: 800;
+    font-size: 13px;
+    white-space: nowrap;
+    transition: background .14s ease, border-color .14s ease;
+  }
   .btn:hover { background: var(--hover) }
-  .btn svg { width: 16px; height: 16px }
+  .btn svg { width: 15px; height: 15px }
   .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent) }
   .btn.primary:hover { filter: brightness(1.08) }
-  .btn.danger { color: var(--danger) }
+  .btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 30%, transparent) }
   .btn.danger:hover { background: var(--danger-bg) }
-  .icon-btn { cursor: pointer; border: none; background: none; width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; color: var(--sub) }
-  .icon-btn:hover { background: var(--hover); color: var(--danger) }
-  .badge { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--hero); color: var(--accent) }
+  .icon-btn {
+    cursor: pointer;
+    border: none;
+    background: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    color: var(--sub);
+  }
+  .icon-btn:hover { background: var(--danger-bg); color: var(--danger) }
+  .badge {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    padding: 4px 10px;
+    border-radius: 99px;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
   .badge.warn { background: var(--danger-bg); color: var(--danger) }
-  .bar { display: flex; justify-content: space-between; align-items: center; margin: 28px 0 8px }
+  .bar { display: flex; justify-content: space-between; align-items: center; margin: 28px 0 10px }
   .bar h2 { margin: 0 }
-  .empty { padding: 28px 16px; text-align: center; color: var(--sub) }
+  .empty { padding: 34px 18px; text-align: center; color: var(--sub); font-weight: 200 }
+  .mono { font-family: var(--font-mono); font-size: 12px }
 
-  /* Switch: a real checkbox, so keyboard and screen readers work. */
-  .switch { position: relative; width: 40px; height: 20px; flex: none }
+  /* Accessible switch */
+  .switch { position: relative; width: 44px; height: 24px; flex: none }
   .switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer }
-  .switch span { position: absolute; inset: 0; border-radius: 99px; border: 1px solid var(--sub); transition: background .15s, border-color .15s; pointer-events: none }
-  .switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--sub); transition: transform .15s }
+  .switch span {
+    position: absolute;
+    inset: 0;
+    border-radius: 99px;
+    border: 1px solid var(--line);
+    background: var(--bg-stone);
+    transition: background .16s, border-color .16s;
+    pointer-events: none;
+  }
+  .switch span::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--sub);
+    transition: transform .16s cubic-bezier(0.22, 1, 0.36, 1), background .16s;
+  }
   .switch input:checked + span { background: var(--accent); border-color: var(--accent) }
   .switch input:checked + span::after { transform: translateX(20px); background: var(--on-accent) }
   .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px }
 
-  dialog { border: none; border-radius: 14px; padding: 0; background: var(--card); color: var(--text); width: 440px; box-shadow: 0 20px 60px rgba(0, 0, 0, .3) }
-  dialog::backdrop { background: rgba(0, 0, 0, .4) }
-  .dlg { padding: 24px }
-  .dlg h3 { margin: 0 0 6px; font-size: 18px }
-  .dlg p { margin: 0 0 16px; color: var(--sub) }
+  /* Dialogs */
+  dialog {
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 0;
+    background: var(--card);
+    color: var(--text);
+    width: 448px;
+    box-shadow: 0 28px 70px rgba(17, 16, 14, 0.42);
+  }
+  dialog::backdrop { background: rgba(17, 16, 14, 0.56); backdrop-filter: blur(4px) }
+  .dlg { padding: 26px }
+  .dlg h3 { font-family: var(--font-display); font-weight: 800; margin: 0 0 6px; font-size: 24px; letter-spacing: -0.02em }
+  .dlg p { margin: 0 0 16px; color: var(--sub); font-weight: 200 }
   .dlg .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px }
-  .qr { display: grid; place-items: center; background: #fff; border-radius: 12px; padding: 12px; min-height: 280px }
+  .qr { display: grid; place-items: center; background: #fff; border-radius: 14px; border: 1px solid var(--line); padding: 14px; min-height: 280px }
   .qr svg { width: 256px; height: 256px; stroke: none }
-  .steps { margin: 16px 0 0; padding-left: 20px; color: var(--sub) }
+  .steps { margin: 16px 0 0; padding-left: 20px; color: var(--sub); font-weight: 200 }
+  .steps li + li { margin-top: 4px }
   .done { display: grid; place-items: center; gap: 10px; padding: 24px 0; text-align: center }
   .done .tile { width: 56px; height: 56px; border-radius: 50%; background: var(--good-bg); color: var(--good) }
 
-  #toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; transition: .2s; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px; pointer-events: none; z-index: 9 }
+  #toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translate(-50%, 20px);
+    opacity: 0;
+    transition: .2s;
+    background: var(--hero-bg);
+    color: var(--hero-ink);
+    border: 1px solid var(--hero-line);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 10px 16px;
+    border-radius: 99px;
+    pointer-events: none;
+    z-index: 9;
+    box-shadow: var(--shadow);
+  }
   #toast.on { opacity: 1; transform: translate(-50%, 0) }
-  #drop { position: fixed; inset: 12px; border: 2px dashed var(--accent); border-radius: 16px; background: color-mix(in srgb, var(--bg) 85%, transparent); display: none; place-items: center; font-size: 18px; font-weight: 600; color: var(--accent); z-index: 8 }
+  #drop {
+    position: fixed;
+    inset: 14px;
+    border: 2px dashed var(--accent);
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(6px);
+    display: none;
+    place-items: center;
+    font-family: var(--font-display);
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--accent);
+    z-index: 8;
+  }
   body.over #drop { display: grid }
 </style>
 
 <nav aria-label="Sections">
-  <div class="brand"><img src="icon.svg" alt="">Phone Bridge</div>
+  <div class="brand">
+    <div class="brand-mark"><img src="icon.svg" alt=""></div>
+    <div>
+      <div class="brand-name">Phone Bridge Link</div>
+      <div class="brand-tag">Direct TLS 1.3</div>
+    </div>
+  </div>
   <a href="#home" data-page="home"><svg viewBox="0 0 20 20"><path d="M3 9.5 10 4l7 5.5V16a1 1 0 0 1-1 1h-4v-4H8v4H4a1 1 0 0 1-1-1z"/></svg>Home</a>
   <a href="#phones" data-page="phones"><svg viewBox="0 0 20 20"><rect x="5.5" y="2.5" width="9" height="15" rx="2"/><path d="M9 14.5h2"/></svg>Phones</a>
   <a href="#folders" data-page="folders"><svg viewBox="0 0 20 20"><path d="M2.5 6a1.5 1.5 0 0 1 1.5-1.5h3.5l2 2H16A1.5 1.5 0 0 1 17.5 8v6.5A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5z"/></svg>Shared folders</a>
@@ -123,17 +513,21 @@
 
 <main>
   <section class="page" id="home" aria-labelledby="home-h">
-    <h1 id="home-h">Home</h1>
-    <div class="card hero">
+    <div class="reveal">
+      <div class="eyebrow">Direct Device Bridge</div>
+      <h1 id="home-h">Home</h1>
+    </div>
+    <div class="hero reveal reveal-1">
       <div class="ph"><svg viewBox="0 0 20 20"><rect x="5.5" y="2.5" width="9" height="15" rx="2"/><path d="M9 14.5h2"/></svg></div>
       <div style="flex:1;min-width:0">
+        <div class="hero-kicker">Link telemetry</div>
         <div class="t" id="status-t">…</div>
         <div class="s" id="status-s"></div>
       </div>
       <span class="pill" id="status-pill">…</span>
     </div>
 
-    <div class="actions">
+    <div class="actions reveal reveal-2">
       <button class="action" id="act-send">
         <span class="tile"><svg viewBox="0 0 20 20"><path d="M10 13V3M6 7l4-4 4 4M4 13v2.5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5V13"/></svg></span>
         <span class="t">Send files</span><span class="s">Or drop them on this window</span>
@@ -149,37 +543,48 @@
     </div>
     <input type="file" id="files" multiple hidden>
 
-    <h2>This laptop</h2>
-    <div class="card rows">
-      <div class="row">
-        <span class="tile"><svg viewBox="0 0 20 20"><rect x="3.5" y="4" width="13" height="9" rx="1.5"/><path d="M2 16h16"/></svg></span>
-        <div class="grow"><div class="t" id="laptop">…</div><div class="s">Phones reach it over the cable, Wi-Fi, Wi-Fi Direct or Tailscale, always encrypted</div></div>
-      </div>
-      <div class="row">
-        <span class="tile"><svg viewBox="0 0 20 20"><rect x="5" y="3.5" width="3" height="13" rx="1"/><rect x="12" y="3.5" width="3" height="13" rx="1"/></svg></span>
-        <div class="grow"><div class="t">Pause Phone Bridge</div><div class="s">Phones can't connect until you turn this off</div></div>
-        <label class="switch"><input type="checkbox" id="pause" aria-label="Pause Phone Bridge"><span></span></label>
+    <div class="reveal reveal-3">
+      <h2>This PC</h2>
+      <div class="card rows">
+        <div class="row">
+          <span class="tile"><svg viewBox="0 0 20 20"><rect x="3.5" y="4" width="13" height="9" rx="1.5"/><path d="M2 16h16"/></svg></span>
+          <div class="grow"><div class="t" id="laptop">…</div><div class="s">Phones reach it over the cable, Wi-Fi, Wi-Fi Direct or Tailscale, always encrypted</div></div>
+        </div>
+        <div class="row">
+          <span class="tile"><svg viewBox="0 0 20 20"><rect x="5" y="3.5" width="3" height="13" rx="1"/><rect x="12" y="3.5" width="3" height="13" rx="1"/></svg></span>
+          <div class="grow"><div class="t">Pause Phone Bridge Link</div><div class="s">Phones can't connect until you turn this off</div></div>
+          <label class="switch"><input type="checkbox" id="pause" aria-label="Pause Phone Bridge Link"><span></span></label>
+        </div>
       </div>
     </div>
   </section>
 
   <section class="page" id="phones" aria-labelledby="phones-h">
-    <h1 id="phones-h">Phones</h1>
-    <p class="lead">Paired phones can browse your shared folders and send files here. Remove a phone to lock it out.</p>
-    <div class="bar"><h2>Paired phones</h2><button class="btn primary" id="pair-btn"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg>Pair a phone</button></div>
-    <div class="card rows" id="phone-list"></div>
+    <div class="reveal">
+      <div class="eyebrow">Trusted Devices</div>
+      <h1 id="phones-h">Phones</h1>
+      <p class="lead">Paired Android phones (Android 10 or newer) can browse your shared folders and send files here. Remove a phone to lock it out. <strong>Not compatible with iPhone / iOS.</strong></p>
+    </div>
+    <div class="bar reveal reveal-1"><h2>Paired phones</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="apk-btn"><svg viewBox="0 0 20 20"><path d="M10 3v10M6 9l4 4 4-4M4 15.5h12"/></svg>Get Android app</button><button class="btn primary" id="pair-btn"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg>Pair a phone</button></div></div>
+    <div class="card rows reveal reveal-2" id="phone-list"></div>
   </section>
 
   <section class="page" id="folders" aria-labelledby="folders-h">
-    <h1 id="folders-h">Shared folders</h1>
-    <p class="lead">Your phone can open and save files only in these folders and the folders inside them. Nothing else on this laptop is visible to it.</p>
-    <div class="bar"><h2>Folders</h2><button class="btn primary" id="add-folder"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg>Add folder</button></div>
-    <div class="card rows" id="folder-list"></div>
+    <div class="reveal">
+      <div class="eyebrow">Scoped Access</div>
+      <h1 id="folders-h">Shared folders</h1>
+      <p class="lead">Your phone can open and save files only in these folders and the folders inside them. Nothing else on this PC is visible to it.</p>
+    </div>
+    <div class="bar reveal reveal-1"><h2>Folders</h2><button class="btn primary" id="add-folder"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg>Add folder</button></div>
+    <div class="card rows reveal reveal-2" id="folder-list"></div>
   </section>
 
   <section class="page" id="settings" aria-labelledby="settings-h">
-    <h1 id="settings-h">Settings</h1>
-    <div class="card rows">
+    <div class="reveal">
+      <div class="eyebrow">Preferences</div>
+      <h1 id="settings-h">Settings</h1>
+    </div>
+    <div class="card rows reveal reveal-1">
       <div class="row">
         <span class="tile"><svg viewBox="0 0 20 20"><path d="M10 3v7M6.2 5.5a6 6 0 1 0 7.6 0"/></svg></span>
         <div class="grow"><div class="t">Start when I sign in</div><div class="s">Runs quietly in the background, with an icon in the taskbar corner</div></div>
@@ -187,28 +592,32 @@
       </div>
       <div class="row">
         <span class="tile"><svg viewBox="0 0 20 20"><path d="M3 8h3l4-3.5v11L6 12H3z"/><path d="M13.5 7.5a3.5 3.5 0 0 1 0 5M15.5 5.5a6.5 6.5 0 0 1 0 9"/></svg></span>
-        <div class="grow"><div class="t">Play phone audio on this laptop</div><div class="s">After pairing the phone in Windows Bluetooth settings, pick this laptop in the phone's Media output</div></div>
+        <div class="grow"><div class="t">Play phone audio on this PC</div><div class="s">After pairing the phone in Windows Bluetooth settings, pick this PC in the phone's Media output</div></div>
         <button class="btn" id="bt-now">Connect now</button>
-        <label class="switch"><input type="checkbox" id="bt" aria-label="Play phone audio on this laptop"><span></span></label>
+        <label class="switch"><input type="checkbox" id="bt" aria-label="Play phone audio on this PC"><span></span></label>
       </div>
     </div>
 
-    <h2>Connections</h2>
-    <div class="card rows">
-      <div class="row"><span class="tile"><svg viewBox="0 0 20 20"><path d="M10 2.5v11M7 5.5l3-3 3 3M6 9v2.5l4 2 4-2V9M10 13.5v4"/></svg></span><div class="grow"><div class="t">USB cable</div><div class="s">Fastest. Used whenever the cable is plugged in</div></div></div>
-      <div class="row"><span class="tile"><svg viewBox="0 0 20 20"><circle cx="5" cy="10" r="2"/><circle cx="15" cy="10" r="2"/><path d="M7 10h6"/></svg></span><div class="grow"><div class="t">Wi-Fi Direct</div><div class="s" id="wd">Phone to laptop with no router</div></div></div>
-      <div class="row"><span class="tile"><svg viewBox="0 0 20 20"><path d="M2.5 8a11 11 0 0 1 15 0M5 11a7.5 7.5 0 0 1 10 0M7.5 14a3.5 3.5 0 0 1 5 0"/></svg></span><div class="grow"><div class="t">Wi-Fi</div><div class="s">When both are on the same Wi-Fi network</div></div></div>
-      <div class="row"><span class="tile"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M2.5 10h15M10 2.5c2.2 2.2 2.2 12.8 0 15M10 2.5c-2.2 2.2-2.2 12.8 0 15"/></svg></span><div class="grow"><div class="t">Tailscale only when away</div><div class="s" id="ts-s">Reaches the laptop from anywhere, like mobile data</div></div>
-        <button class="btn" id="ts-now" hidden>Turn on now</button>
-        <label class="switch" id="ts-switch"><input type="checkbox" id="ts" aria-label="Tailscale only when away"><span></span></label></div>
+    <div class="reveal reveal-2">
+      <h2>Connections</h2>
+      <div class="card rows">
+        <div class="row"><span class="tile"><svg viewBox="0 0 20 20"><path d="M10 2.5v11M7 5.5l3-3 3 3M6 9v2.5l4 2 4-2V9M10 13.5v4"/></svg></span><div class="grow"><div class="t">USB cable</div><div class="s">Fastest. Used whenever the cable is plugged in</div></div></div>
+        <div class="row"><span class="tile"><svg viewBox="0 0 20 20"><circle cx="5" cy="10" r="2"/><circle cx="15" cy="10" r="2"/><path d="M7 10h6"/></svg></span><div class="grow"><div class="t">Wi-Fi Direct</div><div class="s" id="wd">Phone to PC with no router</div></div></div>
+        <div class="row"><span class="tile"><svg viewBox="0 0 20 20"><path d="M2.5 8a11 11 0 0 1 15 0M5 11a7.5 7.5 0 0 1 10 0M7.5 14a3.5 3.5 0 0 1 5 0"/></svg></span><div class="grow"><div class="t">Wi-Fi</div><div class="s">When both are on the same Wi-Fi network</div></div></div>
+        <div class="row"><span class="tile"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M2.5 10h15M10 2.5c2.2 2.2 2.2 12.8 0 15M10 2.5c-2.2 2.2-2.2 12.8 0 15"/></svg></span><div class="grow"><div class="t">Tailscale only when away</div><div class="s" id="ts-s">Reaches this PC from anywhere, like mobile data</div></div>
+          <button class="btn" id="ts-now" hidden>Turn on now</button>
+          <label class="switch" id="ts-switch"><input type="checkbox" id="ts" aria-label="Tailscale only when away"><span></span></label></div>
+      </div>
     </div>
 
-    <h2>Phone Bridge</h2>
-    <div class="card rows">
-      <div class="row">
-        <span class="tile"><svg viewBox="0 0 20 20"><path d="M10 2.5v7M5.6 5.6a6.2 6.2 0 1 0 8.8 0"/></svg></span>
-        <div class="grow"><div class="t">Quit</div><div class="s">Phones can't connect until you open Phone Bridge from the Start menu again</div></div>
-        <button class="btn danger" id="quit">Quit Phone Bridge</button>
+    <div class="reveal reveal-3">
+      <h2>Phone Bridge Link</h2>
+      <div class="card rows">
+        <div class="row">
+          <span class="tile"><svg viewBox="0 0 20 20"><path d="M10 2.5v7M5.6 5.6a6.2 6.2 0 1 0 8.8 0"/></svg></span>
+          <div class="grow"><div class="t">Quit</div><div class="s">Phones can't connect until you open Phone Bridge Link from the Start menu again</div></div>
+          <button class="btn danger" id="quit">Quit Phone Bridge Link</button>
+        </div>
       </div>
     </div>
   </section>
@@ -270,9 +679,9 @@ addEventListener('hashchange', show);
 let S = null;
 async function load() {
   try { S = await api('state'); } catch (e) { return; }
-  $('ver').textContent = 'Version ' + S.version;
-  $('laptop').textContent = S.laptop || 'This laptop';
-  $('wd').textContent = 'Phone to laptop with no router; used first when the laptop is near' + (S.wifiDirect ? ' · network ' + S.wifiDirect : '');
+  $('ver').textContent = 'VER ' + S.version;
+  $('laptop').textContent = S.laptop || 'This PC';
+  $('wd').textContent = 'Phone to PC with no router; used first when this PC is near' + (S.wifiDirect ? ' · network ' + S.wifiDirect : '');
   const pill = $('status-pill');
   if (S.paused) {
     $('status-t').textContent = 'Paused'; $('status-s').textContent = 'Phones can’t connect until you resume.';
@@ -283,7 +692,7 @@ async function load() {
     pill.textContent = 'Connected'; pill.className = 'pill good';
   } else {
     $('status-t').textContent = S.phones.length ? 'No phone connected' : 'No phone paired yet';
-    $('status-s').textContent = S.phones.length ? 'Turn on Phone Bridge on your phone, or plug in the cable.' : 'Pair your phone to get started.';
+    $('status-s').textContent = S.phones.length ? 'Turn on Phone Bridge Link on your Android phone, or plug in the USB cable.' : 'Requires an Android 10+ phone (iPhone / iOS is not supported). Pair your phone to get started.';
     pill.textContent = 'Offline'; pill.className = 'pill';
   }
   $('pause').checked = S.paused;
@@ -293,15 +702,23 @@ async function load() {
   $('act-screen-s').textContent = S.sharing ? 'Show the shared screen' : 'Start sharing on your phone first';
   const T = S.tailscale;
   $('ts-switch').hidden = !T.installed; $('ts').checked = T.onDemand; $('ts-now').hidden = !T.onDemand || T.running;
-  $('ts-s').textContent = !T.installed ? 'Not installed. Only needed to reach the laptop from anywhere, like mobile data'
-    : !T.onDemand ? 'Off: Tailscale runs all the time. On: it runs only while your phone is away from home, and stops when it’s back or you quit Phone Bridge'
+  $('ts-s').textContent = !T.installed ? 'Not installed. Only needed to reach this PC from anywhere, like mobile data'
+    : !T.onDemand ? 'Off: Tailscale runs all the time. On: it runs only while your phone is away from home, and stops when it’s back or you quit Phone Bridge Link'
     : T.running ? 'Running now: your phone is away (or just left)' : 'Stopped. Starts by itself when your phone leaves home';
   phones(); folders();
 }
 
 function phones() {
   const list = $('phone-list'); list.replaceChildren();
-  if (!S.phones.length) { list.append(el('div', 'empty', 'No phones yet. Pair one to send files and share its screen.')); return; }
+  if (!S.phones.length) {
+    const empty = el('div', 'empty');
+    empty.append(el('div', null, 'No Android phones paired yet. Requires Android 10+ (iPhone / iOS is not supported).'));
+    const row = el('div', null); row.style.marginTop = '14px'; row.style.display = 'flex'; row.style.justifyContent = 'center'; row.style.gap = '10px';
+    const g = el('button', 'btn', 'Get Android app (QR)'); g.onclick = showApk;
+    const p = el('button', 'btn primary', 'Pair a phone'); p.onclick = pair;
+    row.append(g, p); empty.append(row); list.append(empty);
+    return;
+  }
   for (const p of S.phones) {
     const row = el('div', 'row');
     const tile = el('span', 'tile'); tile.append(icon(ICONS.phone));
@@ -315,7 +732,7 @@ function phones() {
     }
     const rm = el('button', 'icon-btn'); rm.title = 'Remove ' + p.name; rm.setAttribute('aria-label', 'Remove ' + p.name); rm.append(icon(ICONS.remove));
     rm.onclick = async () => {
-      if (!await confirmBox('Remove ' + p.name + '?', 'It can no longer connect to this laptop. You can pair it again later.', 'Remove')) return;
+      if (!await confirmBox('Remove ' + p.name + '?', 'It can no longer connect to this PC. You can pair it again later.', 'Remove')) return;
       await api('phone/remove', p.name).then(() => toast(p.name + ' removed'), () => toast('Could not remove it'));
       load();
     };
@@ -325,7 +742,7 @@ function phones() {
 
 function folders() {
   const list = $('folder-list'); list.replaceChildren();
-  if (!S.roots.length) { list.append(el('div', 'empty', 'No shared folders: your phone sees nothing on this laptop.')); return; }
+  if (!S.roots.length) { list.append(el('div', 'empty', 'No shared folders: your phone sees nothing on this PC.')); return; }
   for (const r of S.roots) {
     const row = el('div', 'row');
     const tile = el('span', 'tile'); tile.append(icon(ICONS.folder));
@@ -346,17 +763,23 @@ function folders() {
 let pairTimer;
 async function pair() {
   const body = $('pair-body'), dlg = $('pair-dlg');
-  body.replaceChildren(el('h3', null, 'Pair a phone'), el('p', null, 'Creating a one-time code…'));
+  const h = el('h3', null, 'Pair a phone'); h.id = 'pair-h';
+  body.replaceChildren(h, el('p', null, 'Creating a one-time code…'));
   if (!dlg.open) dlg.showModal();
   let r;
-  try { r = await api('pair', ''); } catch (e) { body.append(el('p', null, 'Could not create a code. Is the laptop on a network?')); return; }
+  try { r = await api('pair', ''); } catch (e) { body.append(el('p', null, 'Could not create a code. Is this PC on a network?')); return; }
   const before = (S?.phones || []).map(p => p.name + p.pairedAt).join();
-  const qr = el('div', 'qr'); qr.innerHTML = r.svg; // made by Phone Bridge itself
+  const qr = el('div', 'qr'); qr.innerHTML = r.svg; // made by Phone Bridge Link itself
+  const warn = el('p', 'mono', 'Android 10+ only · Does not work with iPhone / iOS'); warn.style.color = 'var(--accent)'; warn.style.margin = '12px 0 0';
   const steps = el('ol', 'steps');
-  for (const s of ['Open Phone Bridge on your phone', 'Tap Pair with laptop and scan this code', 'The code works once, for 5 minutes']) steps.append(el('li', null, s));
-  const left = el('p', null, ''); left.style.margin = '12px 0 0';
-  const foot = el('div', 'foot'); const close = el('button', 'btn', 'Close'); close.onclick = () => dlg.close(); foot.append(close);
-  body.replaceChildren(el('h3', null, 'Pair a phone'), qr, steps, left, foot);
+  for (const s of ['Install Phone Bridge Link on your Android phone', 'Open the app, tap Scan pairing QR, and point it at this code', 'The code works once, for 5 minutes']) steps.append(el('li', null, s));
+  const left = el('p', 'mono', ''); left.style.margin = '12px 0 0';
+  const foot = el('div', 'foot');
+  const getApp = el('button', 'btn', 'Need the Android app?'); getApp.onclick = showApk;
+  const close = el('button', 'btn', 'Close'); close.onclick = () => dlg.close();
+  foot.append(getApp, close);
+  const h2 = el('h3', null, 'Pair an Android phone'); h2.id = 'pair-h';
+  body.replaceChildren(h2, qr, warn, steps, left, foot);
   const end = Date.now() + r.seconds * 1000;
   clearInterval(pairTimer);
   pairTimer = setInterval(async () => {
@@ -369,14 +792,42 @@ async function pair() {
     if (now !== before) {
       clearInterval(pairTimer);
       const done = el('div', 'done'); const t = el('span', 'tile'); t.append(icon(ICONS.check));
-      done.append(t, el('h3', null, 'Paired'), el('p', null, 'Your phone can now connect to this laptop.'));
+      const hd = el('h3', null, 'Paired'); hd.id = 'pair-h';
+      done.append(t, hd, el('p', null, 'Your phone can now connect to this PC.'));
       const f = el('div', 'foot'); const ok = el('button', 'btn primary', 'Done'); ok.onclick = () => dlg.close(); f.append(ok);
       body.replaceChildren(done, f);
     }
   }, 1000);
 }
 $('pair-btn').onclick = pair;
+$('apk-btn').onclick = showApk;
 $('pair-dlg').addEventListener('close', () => clearInterval(pairTimer));
+
+async function showApk() {
+  clearInterval(pairTimer);
+  const body = $('pair-body'), dlg = $('pair-dlg');
+  const h = el('h3', null, 'Get the Android app'); h.id = 'pair-h';
+  body.replaceChildren(h, el('p', null, 'Preparing download QR code…'));
+  if (!dlg.open) dlg.showModal();
+  let r;
+  try { r = await api('app-qr'); } catch (e) { body.append(el('p', null, 'Could not load QR code.')); return; }
+  const qr = el('div', 'qr'); qr.innerHTML = r.svg; // generated locally by Phone Bridge Link
+  const warn = el('p', 'mono', 'Android 10+ only · Does not work with iPhone / iOS'); warn.style.color = 'var(--accent)'; warn.style.margin = '12px 0 0';
+  const steps = el('ol', 'steps');
+  for (const s of [
+    'Scan this QR code with your Android phone’s camera',
+    'Download and install PhoneBridgeLink.apk (allow "Install unknown apps" if asked)',
+    'Open Phone Bridge Link on your phone and tap Scan pairing QR'
+  ]) steps.append(el('li', null, s));
+  const url = el('p', 'mono', r.url); url.style.margin = '12px 0 0'; url.style.wordBreak = 'break-all'; url.style.color = 'var(--sub)';
+  const foot = el('div', 'foot');
+  const cp = el('button', 'btn', 'Copy link'); cp.onclick = async () => { try { await navigator.clipboard.writeText(r.url); toast('Download link copied'); } catch (e) { toast('Could not copy'); } };
+  const next = el('button', 'btn primary', 'Pair a phone'); next.onclick = pair;
+  const close = el('button', 'btn', 'Close'); close.onclick = () => dlg.close();
+  foot.append(cp, next, close);
+  const h2 = el('h3', null, 'Get the Android app'); h2.id = 'pair-h';
+  body.replaceChildren(h2, qr, warn, steps, url, foot);
+}
 
 // ---- actions ----
 async function send(files) {
@@ -397,7 +848,7 @@ $('act-ring').onclick = async () => {
 };
 $('pause').onchange = e => api('pause', e.target.checked ? 1 : 0).then(load);
 $('autostart').onchange = e => api('autostart', e.target.checked ? 1 : 0).then(
-  () => toast(e.target.checked ? 'Phone Bridge will start when you sign in' : 'Phone Bridge won’t start by itself'),
+  () => toast(e.target.checked ? 'Phone Bridge Link will start when you sign in' : 'Phone Bridge Link won’t start by itself'),
   () => { toast('Windows did not allow the change'); load(); });
 $('ts').onchange = async e => {
   const on = e.target.checked;
@@ -410,11 +861,11 @@ $('ts-now').onclick = () => api('tailscale/now', '').then(() => { toast('Tailsca
 $('bt').onchange = e => api('btaudio', e.target.checked ? 1 : 0).then(load);
 $('bt-now').onclick = async () => {
   const n = await api('btaudio/connect', '').catch(() => 0);
-  toast(n ? 'Phone audio now plays on this laptop' : 'No phone found. Pair it in Windows Bluetooth settings first.');
+  toast(n ? 'Phone audio now plays on this PC' : 'No phone found. Pair it in Windows Bluetooth settings first.');
 };
 $('add-folder').onclick = () => api('folders/add', '').then(load, () => toast('Could not add the folder'));
 $('quit').onclick = async () => {
-  if (!await confirmBox('Quit Phone Bridge?', 'Phones can’t connect until you open it again from the Start menu.', 'Quit')) return;
+  if (!await confirmBox('Quit Phone Bridge Link?', 'Phones can’t connect until you open it again from the Start menu.', 'Quit')) return;
   fetch('api/quit', { method: 'POST' }).catch(() => {});
   setTimeout(() => close(), 300);
 };
@@ -430,7 +881,7 @@ addEventListener('drop', e => {
 });
 
 // An app window opens small: give it a comfortable size once.
-if (!sessionStorage.sized) { sessionStorage.sized = 1; try { resizeTo(Math.min(1040, screen.availWidth), Math.min(720, screen.availHeight)); } catch (e) {} }
+if (!sessionStorage.sized) { sessionStorage.sized = 1; try { resizeTo(Math.min(1080, screen.availWidth), Math.min(760, screen.availHeight)); } catch (e) {} }
 show();
 load();
 setInterval(() => { if (!document.hidden && !$('pair-dlg').open) load(); }, 3000);

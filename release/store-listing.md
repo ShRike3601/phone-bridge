@@ -19,20 +19,22 @@
   Without a phone the app opens its window and shows 'No phone paired'. The optional
   'Tailscale only when away' setting changes the start type of the user's own Tailscale service after
   a Windows admin prompt; it is off by default and fully reversible."
-- Screenshots: at least one, 1366×768 or larger: the Phone Bridge window (Home and Settings pages),
+- Screenshots: at least one, 1366×768 or larger: the Phone Bridge Link window (Home and Settings pages),
   without real file names.
 
 ## Listing text
 **Name:** Phone Bridge Link
 
-**Short description:** Your Android phone and this PC, directly connected. No cloud, no account.
+**Short description:** Your Android phone and this PC, directly connected. No cloud, no account. (Android only — does not support iPhone/iOS.)
 
 **Description:**
-Phone Bridge connects your Android phone to your Windows PC over your own cable, Wi-Fi or
+IMPORTANT: Requires an Android phone (Android 10 or newer). Does NOT work with iPhone / iOS.
+
+Phone Bridge Link connects your Android phone to your Windows PC over your own cable, Wi-Fi or
 Wi-Fi Direct: nothing goes through anyone's server, and there is no account to make.
 
 - Browse the folders you choose on your PC from your phone, and download or delete files
-- Send files both ways: from any app's Share menu, or by dropping them on the Phone Bridge window
+- Send files both ways: from any app's Share menu, or by dropping them on the Phone Bridge Link window
 - See and control your phone's screen on the PC, full screen, with mouse and keyboard
 - Phone notifications on the PC, with Reply and Dismiss
 - Copy on one, paste on the other
@@ -42,7 +44,6 @@ Wi-Fi Direct: nothing goes through anyone's server, and there is no account to m
 Private by design: everything is end-to-end encrypted (TLS 1.3, the phone pins this PC's key at
 pairing), the phone sees only the folders you share, and nothing is collected or sent anywhere.
 
-Needs the Phone Bridge app on the phone (Android 8 or newer). It is not on Google Play: ask the
-person who invited you for it, then pair by scanning the QR code in this app.
+Needs the Phone Bridge Link companion app on your phone (Android 10 or newer; iPhone/iOS is not supported). It is not on Google Play: download `PhoneBridgeLink.apk` from https://github.com/ShRike3601/phone-bridge/releases/latest/download/PhoneBridgeLink.apk (or scan the "Get Android app" QR code inside this Windows app), then pair by scanning the pairing QR code.
 
 **Search terms:** phone link, android, file transfer, screen mirroring, notifications

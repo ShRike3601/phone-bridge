@@ -83,9 +83,9 @@ object Links {
 
     fun lostMessage(mode: String) = when (mode) {
         "usb" -> "USB cable link lost: waiting for it.\nPlug in the cable (USB debugging on), or change the link in Settings."
-        "wifi" -> "Wi-Fi link lost: waiting for the laptop on Wi-Fi."
-        "wifidirect" -> "Wi-Fi Direct link lost: waiting for the laptop's own network.\nIs the laptop on and near? Tailscale on this phone blocks Wi-Fi Direct: turn it off while you use it."
-        "internet" -> "Internet link lost: waiting for the laptop.\nIs Tailscale on, on both the phone and the laptop?"
-        else -> "Laptop not reachable on any link."
+        "wifi" -> "Wi-Fi link lost: waiting for your PC on Wi-Fi."
+        "wifidirect" -> "Wi-Fi Direct link lost: waiting for your PC's own network.\nIs your PC on and near? Tailscale on this phone blocks Wi-Fi Direct: turn it off while you use it."
+        "internet" -> "Internet link lost: waiting for your PC.\nIs Tailscale on, on both the phone and the PC?"
+        else -> "PC not reachable on any link."
     }
 }

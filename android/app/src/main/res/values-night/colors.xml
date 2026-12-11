@@ -1,14 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#0F1115</color>
-    <color name="card">#1B1E24</color>
-    <color name="text">#ECEEF2</color>
-    <color name="sub">#9AA1AD</color>
-    <color name="line">#2A2E36</color>
-    <color name="accent">#86A8FF</color>
-    <color name="on_accent">#0B1A40</color>
-    <color name="hero">#1A2547</color>
-    <color name="good">#6FD99A</color>
-    <color name="good_bg">#17331F</color>
-    <color name="danger">#FF8A80</color>
+    <color name="bg">#11100E</color>
+    <color name="bg_stone">#181613</color>
+    <color name="card">#1B1916</color>
+    <color name="text">#F4EFE6</color>
+    <color name="sub">#A29A8E</color>
+    <color name="line">#1DF4EFE6</color>
+    <color name="grid_line">#0AF4EFE6</color>
+    <color name="accent">#FF5A3D</color>
+    <color name="accent_soft">#24FF5A3D</color>
+    <color name="on_accent">#140906</color>
+    <color name="hero">#1E1B18</color>
+    <color name="hero_ink">#F4EFE6</color>
+    <color name="hero_sub">#ACA396</color>
+    <color name="hero_line">#20F4EFE6</color>
+    <color name="hero_glow">#42FF5A3D</color>
+    <color name="good">#5BE093</color>
+    <color name="good_bg">#265BE093</color>
+    <color name="danger">#FF7B70</color>
 </resources>

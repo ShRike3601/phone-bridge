@@ -64,7 +64,7 @@ class MainActivity : Activity() {
     @Volatile internal var host: String? = null
     internal val stack = ArrayList<String>() // folder path stack; empty = the shared roots
     internal val names = ArrayList<String>() // folder names, parallel to stack, for the title
-    private fun here() = names.lastOrNull() ?: "Laptop"
+    private fun here() = names.lastOrNull() ?: "PC"
     // Selection (hold an item, then drag across others, like the phone's Files app): indices into [entries].
     private val picked = sortedSetOf<Int>()
     private var dragging = false
@@ -87,23 +87,23 @@ class MainActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         prefs = getSharedPreferences("pb", MODE_PRIVATE)
-        title = label("Laptop", 20f, bold = true).apply {
+        title = displayLabel("PC", 24f, bold = true).apply {
             maxLines = 1; ellipsize = TextUtils.TruncateAt.MIDDLE
             setOnClickListener { if (busy) cancelled = true } // tap during a transfer: cancel it
         }
-        status = label("", 12f, col(R.color.sub)).apply { setPadding(dp(20), 0, dp(20), dp(6)) }
+        status = monoLabel("", 11f, col(R.color.sub)).apply { setPadding(dp(20), 0, dp(20), dp(8)) }
         grid = GridView(this).apply {
-            horizontalSpacing = dp(6); verticalSpacing = dp(6)
+            horizontalSpacing = dp(8); verticalSpacing = dp(8)
             setPadding(dp(12), dp(4), dp(12), dp(112)); clipToPadding = false // room above the action bar
             selector = android.graphics.drawable.ColorDrawable(0) // rows draw their own pressed and picked look
             isFastScrollEnabled = true
         }
-        empty = label("", 15f, col(R.color.sub)).apply { gravity = android.view.Gravity.CENTER; visibility = View.GONE }
+        empty = label("", 15f, col(R.color.sub), light = true).apply { gravity = android.view.Gravity.CENTER; visibility = View.GONE }
         crumbs = LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(dp(14), 0, dp(14), dp(4)) }
         barNormal = topBar(title, { onBackPressed() },
             iconButton(R.drawable.ic_search, "Find in this folder") { find() },
             iconButton(R.drawable.ic_sort, "Sort") { chooseSort() })
-        selTitle = label("", 20f, bold = true)
+        selTitle = displayLabel("", 22f, bold = true)
         barSelect = LinearLayout(this).apply {
             gravity = android.view.Gravity.CENTER_VERTICAL; minimumHeight = dp(64); setPadding(dp(4), dp(4), dp(8), dp(4))
             addView(iconButton(R.drawable.ic_close, "Cancel selection") { setPicked(emptySet()) })
@@ -113,7 +113,7 @@ class MainActivity : Activity() {
         }
         delBtn = action(R.drawable.ic_delete, "Delete", col(R.color.danger)) { val sel = pickedEntries(); setPicked(emptySet()); delete(sel) }
         actions = LinearLayout(this).apply {
-            background = rounded(col(R.color.card), 28); elevation = dp(8).toFloat()
+            background = rounded(col(R.color.card), 24, strokeColor = col(R.color.line)); elevation = dp(10).toFloat()
             setPadding(dp(8), dp(6), dp(8), dp(6))
             addView(action(R.drawable.ic_download, "Save to phone", col(R.color.text)) { val sel = pickedEntries(); setPicked(emptySet()); save(sel) }, lp(0, WRAP, 1f))
             addView(delBtn, lp(0, WRAP, 1f))
@@ -130,7 +130,10 @@ class MainActivity : Activity() {
                 addView(actions, android.widget.FrameLayout.LayoutParams(MATCH, WRAP, android.view.Gravity.BOTTOM).apply { setMargins(dp(16), 0, dp(16), dp(16)) })
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         }
-        root = android.widget.FrameLayout(this).apply { fitsSystemWindows = true }
+        root = android.widget.FrameLayout(this).apply {
+            fitsSystemWindows = true
+            background = editorialBackdrop()
+        }
         setContentView(root)
         grid.emptyView = empty
         grid.setOnItemClickListener { _, _, i, _ -> if (picked.isEmpty()) tap(i) else setPicked(if (i in picked) picked - i else picked + i) }
@@ -152,13 +155,13 @@ class MainActivity : Activity() {
     }
 
     /** Shows one screen; home and settings are rebuilt each time so they always show the current state. */
-    internal fun go(s: String) {
+    internal fun go(s: String, animate: Boolean = true) {
         screen = s
         root.removeAllViews()
-        root.addView(when (s) { "files" -> filesView; "settings" -> settingsView(); else -> homeView() })
+        root.addView(when (s) { "files" -> filesView; "settings" -> settingsView(); else -> homeView(animate = animate) })
     }
 
-    private fun redrawHome() { if (screen == "home") go("home") }
+    private fun redrawHome() { if (screen == "home") go("home", animate = false) }
 
     internal fun openFiles() {
         go("files")
@@ -196,7 +199,7 @@ class MainActivity : Activity() {
         if (unlocked && System.currentTimeMillis() - leftAt < 60_000) return
         unlocked = false
         root.visibility = View.INVISIBLE
-        val b = android.hardware.biometrics.BiometricPrompt.Builder(this).setTitle("Unlock Phone Bridge")
+        val b = android.hardware.biometrics.BiometricPrompt.Builder(this).setTitle("Unlock Phone Bridge Link")
         if (Build.VERSION.SDK_INT >= 30) {
             b.setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
                 android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
@@ -233,7 +236,7 @@ class MainActivity : Activity() {
                     .putExtra("code", res).putExtra("data", data)
                     .putExtra("fp", prefs.getString("fp", "")).putExtra("token", Vault.get(prefs))
                     .putExtra("port", prefs.getInt("port", 0)).putExtra("host", h))
-                toast("Sharing screen with your laptop")
+                toast("Sharing screen with your PC")
             }
             return
         }
@@ -274,7 +277,7 @@ class MainActivity : Activity() {
     }
 
     internal fun scanQr() {
-        IntentIntegrator(this).setOrientationLocked(false).setBeepEnabled(false).setPrompt("Scan the QR on your laptop").initiateScan()
+        IntentIntegrator(this).setOrientationLocked(false).setBeepEnabled(false).setPrompt("Scan the QR on your PC").initiateScan()
     }
 
     /** Home: find the laptop and ask its friendly name (kept in prefs so home shows it offline too). */
@@ -306,11 +309,11 @@ class MainActivity : Activity() {
     }
 
     internal fun controlInfo() {
-        AlertDialog.Builder(this).setTitle("Laptop mouse & keyboard")
-            .setMessage("While you share your screen, the laptop's viewer window can tap, swipe, scroll and type on this phone.\n\n" +
-                "Android asks you to switch on \"Phone Bridge: laptop mouse and keyboard\" in Accessibility (under Downloaded apps). " +
+        AlertDialog.Builder(this).setTitle("PC mouse & keyboard")
+            .setMessage("While you share your screen, the PC's viewer window can tap, swipe, scroll and type on this phone.\n\n" +
+                "Android asks you to switch on \"Phone Bridge Link: PC mouse and keyboard\" in Accessibility (under Downloaded apps). " +
                 "It acts only during a share you started and reads only the text field you type into.\n\n" +
-                "On the laptop: click = tap, hold = long press, drag = swipe, wheel = scroll, right-click or Esc = Back, middle-click = Home.")
+                "On the PC: click = tap, hold = long press, drag = swipe, wheel = scroll, right-click or Esc = Back, middle-click = Home.")
             .setPositiveButton("Open settings") { _, _ -> startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
             .setNegativeButton("Close", null).show()
     }
@@ -318,7 +321,7 @@ class MainActivity : Activity() {
     /** Link mode list comes from [Links.MODES], so new links show up here by themselves. */
     internal fun chooseLink() {
         val modes = Links.MODES
-        AlertDialog.Builder(this).setTitle("How to reach the laptop")
+        AlertDialog.Builder(this).setTitle("How to reach the PC")
             .setSingleChoiceItems(modes.map { Links.label(it) }.toTypedArray(), modes.indexOf(Links.mode(prefs))) { d, i ->
                 prefs.edit().putString("link", modes[i]).apply()
                 host = null
@@ -331,13 +334,13 @@ class MainActivity : Activity() {
         val cm = getSystemService(android.content.ClipboardManager::class.java)
         val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
         if (text.isNullOrEmpty()) toast("Clipboard is empty")
-        else bg({ api().conn(findHost(), "/clipboard", "POST", text).disconnect() }) { toast("Copied to the laptop clipboard") }
+        else bg({ api().conn(findHost(), "/clipboard", "POST", text).disconnect() }) { toast("Copied to the PC clipboard") }
     }
 
     internal fun getClip() = bg({ api().get(findHost(), "/clipboard") }) { t ->
         getSystemService(android.content.ClipboardManager::class.java)
-            .setPrimaryClip(android.content.ClipData.newPlainText("From laptop", t))
-        toast(if (t.isEmpty()) "Laptop clipboard is empty" else "Copied from the laptop")
+            .setPrimaryClip(android.content.ClipData.newPlainText("From PC", t))
+        toast(if (t.isEmpty()) "PC clipboard is empty" else "Copied from the PC")
     }
 
     internal fun toggleMirror() {
@@ -346,9 +349,9 @@ class MainActivity : Activity() {
         redrawHome()
         val granted = android.provider.Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(packageName) == true
         if (v && !granted) {
-            toast("Allow \"Phone Bridge: mirror to laptop\" on the next screen")
+            toast("Allow \"Phone Bridge Link: mirror to PC\" on the next screen")
             startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-        } else toast(if (v) "Notifications will show on the laptop" else "Notification mirroring off")
+        } else toast(if (v) "Notifications will show on your PC" else "Notification mirroring off")
     }
 
     internal fun toggleLock() {
@@ -411,7 +414,7 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     private fun sendToLaptop(i: Intent) {
-        if (!paired()) { toast("Pair with your laptop first"); return }
+        if (!paired()) { toast("Pair with your PC first"); return }
         val all: List<Uri> = if (i.action == Intent.ACTION_SEND) listOfNotNull(i.getParcelableExtra(Intent.EXTRA_STREAM))
         else i.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM) ?: emptyList()
         // Only files another app hands over (content://), never file:// paths or our own private files.
@@ -420,15 +423,15 @@ class MainActivity : Activity() {
         if (uris.isEmpty() && text == null) { toast("Nothing to send"); return }
         // Any app can start this screen with a file: the user says yes before anything leaves the phone.
         android.app.AlertDialog.Builder(this)
-            .setTitle("Send to laptop?")
-            .setMessage(if (uris.isEmpty()) "Send the shared text to your laptop?" else "Send ${uris.size} file(s) to your laptop?")
+            .setTitle("Send to PC?")
+            .setMessage(if (uris.isEmpty()) "Send the shared text to your PC?" else "Send ${uris.size} file(s) to your PC?")
             .setPositiveButton("Send") { _, _ -> sendNow(uris, text) }
             .setNegativeButton("Cancel", null)
             .show()
     }
 
     private fun sendNow(uris: List<Uri>, text: String?) {
-        toast("Sending to laptop…")
+        toast("Sending to PC…")
         bg({
             if (uris.isEmpty()) send("shared-text.txt") { it.write(text!!.toByteArray()) }
             for (u in uris) {
@@ -438,7 +441,7 @@ class MainActivity : Activity() {
             }
             maxOf(uris.size, 1)
         }) { n ->
-            toast("Sent $n to the laptop (Downloads\\Phone Bridge)")
+            toast("Sent $n to your PC (Downloads\\Phone Bridge)")
             title.text = here()
         }
     }
@@ -449,7 +452,7 @@ class MainActivity : Activity() {
         try {
             c.outputStream.use(write)
             val code = c.responseCode
-            if (code != 200) throw IOException("Laptop answered HTTP $code")
+            if (code != 200) throw IOException("PC answered HTTP $code")
         } finally {
             c.disconnect()
         }
@@ -489,8 +492,8 @@ class MainActivity : Activity() {
 
     /** Links can come from any app or web page, so a deep-link pairing always asks first. */
     private fun confirmPair(u: Uri) {
-        val msg = (if (paired()) "This replaces the laptop you paired before.\n\n" else "") +
-            "Pair with the laptop at ${u.getQueryParameter("h")}?"
+        val msg = (if (paired()) "This replaces the PC you paired before.\n\n" else "") +
+            "Pair with the PC at ${u.getQueryParameter("h")}?"
         AlertDialog.Builder(this).setMessage(msg).setPositiveButton("Pair") { _, _ -> pair(u) }.setNegativeButton("Cancel", null).show()
     }
 
@@ -500,10 +503,10 @@ class MainActivity : Activity() {
         val port = u.getQueryParameter("p")?.toIntOrNull()
         val hosts = u.getQueryParameter("h")?.split(',')?.filter { it.isNotBlank() }
         if (u.scheme != "phonebridge" || u.host != "pair" || fp == null || t == null || port == null || hosts.isNullOrEmpty()) {
-            toast("Not a Phone Bridge pairing code")
+            toast("Not a Phone Bridge Link pairing code")
             return
         }
-        toast("Pairing with your laptop…")
+        toast("Pairing with your PC…")
         bg({
             val api = Api(fp, null, port)
             val body = JSONObject().put("token", t).put("name", Build.MODEL).toString()
@@ -532,7 +535,7 @@ class MainActivity : Activity() {
         Links.candidates(prefs).firstOrNull { api.ping(it) }?.let { host = it; return it }
         if (Links.mode(prefs) == "usb") throw IOException(Links.lostMessage("usb"))
         val known = prefs.getString("hosts", "")!!.split(',').filter { it.isNotEmpty() }
-        val h = discover() ?: scan() ?: throw IOException("Laptop not found on this network")
+        val h = discover() ?: scan() ?: throw IOException("PC not found on this network")
         prefs.edit().putString("hosts", (listOf(h) + known).distinct().joinToString(",")).apply()
         host = h
         return h
@@ -646,7 +649,7 @@ class MainActivity : Activity() {
     private fun showRoute(r: String) {
         lastError = null
         redrawHome()
-        status.text ="Encrypted: $r · ${tlsLabel()} · laptop key verified" + if (Links.mode(prefs) != "auto") " · ${Links.label(Links.mode(prefs))}" else ""
+        status.text ="Encrypted: $r · ${tlsLabel()} · PC key verified" + if (Links.mode(prefs) != "auto") " · ${Links.label(Links.mode(prefs))}" else ""
     }
 
     // ---------- link watcher (policy in Links) ----------
@@ -714,11 +717,11 @@ class MainActivity : Activity() {
     /** "Laptop › Documents › Work": each part jumps back to that folder. */
     private fun showCrumbs() {
         crumbs.removeAllViews()
-        val parts = listOf("Laptop") + names
+        val parts = listOf("PC") + names
         parts.forEachIndexed { k, n ->
             if (k > 0) crumbs.addView(icon(R.drawable.ic_chevron, col(R.color.sub), 16))
             val last = k == parts.size - 1
-            crumbs.addView(label(n, 14f, col(if (last) R.color.accent else R.color.sub), bold = last).apply {
+            crumbs.addView(monoLabel(n, 12.5f, col(if (last) R.color.accent else R.color.sub), bold = last).apply {
                 setPadding(dp(8), dp(6), dp(8), dp(6))
                 background = pressable(rounded(0, 12))
                 if (!last) setOnClickListener { while (stack.size > k) { stack.removeAt(stack.size - 1); names.removeAt(names.size - 1) }; load() }
@@ -822,7 +825,7 @@ class MainActivity : Activity() {
                     }, lp(0, WRAP, 1f))
                     addView(ImageView(ctx), lp(dp(24), dp(24)))
                 }
-                row.background = if (sel) rounded(col(R.color.hero), 16) else pressable(rounded(0, 16))
+                row.background = if (sel) rounded(col(R.color.accent_soft), 16, strokeColor = col(R.color.accent)) else pressable(rounded(0, 16))
                 val tile = row.getChildAt(0) as ViewGroup
                 tile.background = rounded((tint and 0x00FFFFFF) or 0x26000000, 12)
                 (tile.getChildAt(0) as ImageView).apply { setImageResource(ic); imageTintList = android.content.res.ColorStateList.valueOf(tint) }
@@ -1066,7 +1069,7 @@ class MainActivity : Activity() {
 
     private fun delete(sel: List<JSONObject>) {
         val what = if (sel.size == 1) "\"${sel[0].getString("name")}\"" else "${sel.size} items"
-        AlertDialog.Builder(this).setMessage("Move $what to the laptop's Recycle Bin?")
+        AlertDialog.Builder(this).setMessage("Move $what to the PC's Recycle Bin?")
             .setPositiveButton("Delete") { _, _ ->
                 bg({ sel.forEach { e -> api().post(findHost(), "/delete", JSONObject().put("path", e.getString("path")).toString()) } }) {
                     toast("Moved to Recycle Bin")
