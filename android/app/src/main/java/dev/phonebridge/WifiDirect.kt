@@ -24,10 +24,13 @@ object WifiDirect {
     /** The laptop's address on its group: Windows' sharing subnet. Updated from the network's gateway on join. */
     @Volatile var host = "192.168.137.1"
     @Volatile var network: Network? = null
+    @Volatile private var ipReady = false
     private var callback: ConnectivityManager.NetworkCallback? = null
-    private var failedAt = 0L
+    @Volatile private var failedAt = 0L
     /** Auto mode: after a failed join (laptop not in range), don't ask Android again for this long. */
     private const val RETRY_MS = 15 * 60_000L
+
+    fun resetCooldown() { failedAt = 0L }
 
     fun configured(p: SharedPreferences) = p.contains("wd_ssid")
 
@@ -65,13 +68,31 @@ object WifiDirect {
                     .setNetworkSpecifier(spec)
                     .build()
                 val cb = object : ConnectivityManager.NetworkCallback() {
-                    override fun onAvailable(n: Network) { network = n }
-                    override fun onLinkPropertiesChanged(n: Network, lp: LinkProperties) { gateway(lp)?.let { host = it } }
+                    override fun onAvailable(n: Network) {
+                        android.util.Log.i("pb", "WifiDirect onAvailable")
+                        network = n
+                    }
+                    override fun onLinkPropertiesChanged(n: Network, lp: LinkProperties) {
+                        gateway(lp)?.let { host = it }
+                        val hasIp4 = lp.linkAddresses.any { it.address is Inet4Address && !it.address.isLoopbackAddress }
+                        if (hasIp4) {
+                            ipReady = true
+                            android.util.Log.i("pb", "WifiDirect IPv4 ready; host=$host")
+                        }
+                    }
                     // Android doesn't rejoin a lost specifier network (laptop restarted, out of range): drop the
                     // request so the next join() asks again (silent once approved).
-                    override fun onLost(n: Network) { if (network == n) { network = null; c.mainExecutor.execute { release(c) } } }
-                    override fun onUnavailable() { synchronized(this@WifiDirect) { if (callback == this) callback = null }; failedAt = System.currentTimeMillis() }
+                    override fun onLost(n: Network) {
+                        android.util.Log.w("pb", "WifiDirect onLost")
+                        if (network == n) { network = null; ipReady = false; c.mainExecutor.execute { release(c) } }
+                    }
+                    override fun onUnavailable() {
+                        android.util.Log.w("pb", "WifiDirect onUnavailable")
+                        synchronized(this@WifiDirect) { if (callback == this) callback = null }
+                        failedAt = System.currentTimeMillis()
+                    }
                 }
+                ipReady = false
                 callback = cb
                 cm(c).requestNetwork(req, cb)
             }
@@ -79,6 +100,11 @@ object WifiDirect {
         val end = System.currentTimeMillis() + waitMs
         while (network == null && callback != null && System.currentTimeMillis() < end) {
             try { Thread.sleep(250) } catch (e: InterruptedException) { Thread.currentThread().interrupt(); break } // caller wants to stop
+        }
+        // Wait briefly for DHCP to finish assigning an IPv4 address after L2 association before pinging.
+        val dhcpEnd = minOf(end, System.currentTimeMillis() + 2500)
+        while (network != null && !ipReady && callback != null && System.currentTimeMillis() < dhcpEnd) {
+            try { Thread.sleep(150) } catch (e: InterruptedException) { Thread.currentThread().interrupt(); break }
         }
         if (network == null && !pinned) { release(c); failedAt = System.currentTimeMillis() }
         return network
@@ -88,6 +114,7 @@ object WifiDirect {
     fun release(c: Context) {
         val cb = synchronized(this) { callback.also { callback = null } } ?: return
         network = null
+        ipReady = false
         runCatching { cm(c).unregisterNetworkCallback(cb) }
     }
 

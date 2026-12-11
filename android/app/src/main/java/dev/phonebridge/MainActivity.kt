@@ -286,6 +286,7 @@ class MainActivity : Activity() {
     /** Home: find the laptop and ask its friendly name (kept in prefs so home shows it offline too). */
     internal fun connect() {
         if (!paired() || !on()) return
+        WifiDirect.resetCooldown()
         lastError = null
         redrawHome()
         io.execute {
@@ -317,9 +318,10 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle("How to reach the PC")
             .setSingleChoiceItems(modes.map { Links.label(it) }.toTypedArray(), modes.indexOf(Links.mode(prefs))) { d, i ->
                 prefs.edit().putString("link", modes[i]).apply()
+                WifiDirect.resetCooldown()
                 host = null
                 d.dismiss()
-                go(screen)
+                refresh()
             }.show()
     }
 
@@ -540,8 +542,23 @@ class MainActivity : Activity() {
         if (!on()) throw IOException("Bridge is off: no network activity.\nTurn it on in Settings.")
         host?.let { return it }
         val api = api()
-        Links.candidates(prefs).firstOrNull { api.ping(it) }?.let { host = it; return it }
-        if (Links.mode(prefs) == "usb") throw IOException(Links.lostMessage("usb"))
+        val mode = Links.mode(prefs)
+        val vpn = WifiDirect.vpnOn(this)
+        if (mode == "wifidirect" && vpn) {
+            throw IOException("Tailscale is on: it blocks Wi-Fi Direct.\nTurn Tailscale off, or switch Link to Automatic.")
+        }
+        Links.candidates(prefs).firstOrNull {
+            (it != WifiDirect.host || (!vpn || mode == "wifidirect")) && Links.answers(this, prefs, api, it, if (mode == "wifidirect") 30_000 else 12_000)
+        }?.let { host = it; return it }
+        if (mode != "auto") {
+            if (mode == "wifidirect" && !WifiDirect.configured(prefs)) {
+                throw IOException("Wi-Fi Direct wasn't included in pairing: pair again to use it.")
+            }
+            if (mode == "wifidirect" && WifiDirect.network != null) {
+                throw IOException("Joined Wi-Fi Direct, but the PC did not answer on ${WifiDirect.host}. Check Windows Firewall on your PC.")
+            }
+            throw IOException(Links.lostMessage(mode))
+        }
         val known = prefs.getString("hosts", "")!!.split(',').filter { it.isNotEmpty() }
         val h = discover() ?: scan() ?: throw IOException("PC not found on this network")
         prefs.edit().putString("hosts", (listOf(h) + known).distinct().joinToString(",")).apply()

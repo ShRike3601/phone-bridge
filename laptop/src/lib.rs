@@ -202,25 +202,33 @@ pub fn set_autostart(on: bool, exe: &Path) -> bool {
 }
 
 /// Windows classes the Wi-Fi Direct group as an unidentified (Public) network, where the Private-only
-/// rule does not apply. This rule opens only the Phone Bridge Link port and only between addresses of the
-/// group's own subnet, so other public networks stay closed. Needs one admin (UAC) prompt, once.
+/// rule does not apply—and choosing "Private only" at Windows' first prompt leaves an explicit
+/// Public Block rule on `phone-bridge-daemon.exe` that overrides Allow rules. This opens only the
+/// Phone Bridge Link port on 192.168.137.0/24 and clears any Public Inbound Block rule for the daemon
+/// (Windows Firewall's default inbound block still keeps all other public networks closed).
 pub fn firewall_wifi_direct() -> bool {
     use std::os::windows::process::CommandExt;
     const NAME: &str = "Phone Bridge Link (Wi-Fi Direct)";
     const LEGACY_NAME: &str = "Phone Bridge (Wi-Fi Direct)";
     let has = std::process::Command::new("netsh").args(["advfirewall", "firewall", "show", "rule"]).arg(format!("name={NAME}")).creation_flags(0x0800_0000).output();
     let has_legacy = std::process::Command::new("netsh").args(["advfirewall", "firewall", "show", "rule"]).arg(format!("name={LEGACY_NAME}")).creation_flags(0x0800_0000).output();
-    if has.is_ok_and(|o| o.status.success()) || has_legacy.is_ok_and(|o| o.status.success()) {
+    let has_allow = has.is_ok_and(|o| o.status.success()) || has_legacy.is_ok_and(|o| o.status.success());
+    let has_block = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-Command", "if (Get-NetFirewallApplicationFilter | Where-Object { $_.Program -like '*phone-bridge-daemon.exe' } | Get-NetFirewallRule | Where-Object { $_.Action -eq 'Block' -and $_.Direction -eq 'Inbound' -and $_.Enabled -eq 'True' }) { exit 0 } else { exit 1 }"])
+        .creation_flags(0x0800_0000)
+        .status()
+        .is_ok_and(|s| s.success());
+    if has_allow && !has_block {
         return true;
     }
     let Ok(port) = Config::load().map(|c| c.port) else { return false };
-    let args = format!(
-        "advfirewall firewall add rule name=\"{NAME}\" dir=in action=allow protocol=TCP localport={port} localip=192.168.137.0/24 remoteip=192.168.137.0/24 profile=any"
+    let script = format!(
+        "netsh advfirewall firewall show rule name=\"{NAME}\" >$null 2>$null; if ($LASTEXITCODE -ne 0) {{ netsh advfirewall firewall add rule name=\"{NAME}\" dir=in action=allow protocol=TCP localport={port} localip=192.168.137.0/24 remoteip=192.168.137.0/24 profile=any | Out-Null }}; Get-NetFirewallApplicationFilter | Where-Object {{ $_.Program -like '*phone-bridge-daemon.exe' }} | Get-NetFirewallRule | Where-Object {{ $_.Action -eq 'Block' -and $_.Direction -eq 'Inbound' }} | Remove-NetFirewallRule"
     );
-    // Fixed text plus a number, inside a single-quoted PowerShell string.
+    let encoded = base64::engine::general_purpose::STANDARD.encode(script.encode_utf16().flat_map(|u| u.to_le_bytes()).collect::<Vec<u8>>());
     std::process::Command::new("powershell")
         .args(["-NoProfile", "-Command"])
-        .arg(format!("$p = Start-Process netsh -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList '{args}'; exit $p.ExitCode"))
+        .arg(format!("$p = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile','-EncodedCommand','{encoded}'; exit $p.ExitCode"))
         .creation_flags(0x0800_0000)
         .status()
         .is_ok_and(|s| s.success())
