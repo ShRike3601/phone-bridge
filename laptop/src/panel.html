@@ -881,7 +881,7 @@ async function showApk() {
   const steps = el('ol', 'steps');
   for (const s of [
     'Scan this QR code with your Android phone’s camera',
-    'Download and install PhoneBridgeLink.apk (allow "Install unknown apps" if asked)',
+    'Download and install PhoneBridgeLink.apk (if the preview tab stalls at 100%, tap ⋮ → Open in browser, or open it from Downloads)',
     'Open Phone Bridge Link on your phone and tap Scan pairing QR'
   ]) steps.append(el('li', null, s));
   const url = el('p', 'mono', r.url); url.style.margin = '12px 0 0'; url.style.wordBreak = 'break-all'; url.style.color = 'var(--sub)';

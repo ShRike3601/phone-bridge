@@ -1,15 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="22 22 64 64">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#EA4B2F"/>
       <stop offset="100%" stop-color="#C62A11"/>
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="16" fill="url(#bg)"/>
-  <rect x="1" y="1" width="62" height="62" rx="15" fill="none" stroke="#FCFBF8" stroke-opacity=".18" stroke-width="1.5"/>
-  <!-- Architectural bridge arch + span + piers + keystone node -->
-  <path fill="none" stroke="#FCFBF8" stroke-width="5.2" stroke-linecap="round" d="M18 36V30a14 14 0 0 1 28 0v6"/>
-  <path fill="none" stroke="#FCFBF8" stroke-width="4.6" stroke-linecap="round" d="M13 38h38"/>
-  <path fill="none" stroke="#FCFBF8" stroke-width="5.2" stroke-linecap="round" d="M19 38v8M45 38v8"/>
-  <circle cx="32" cy="29" r="3.4" fill="#FCFBF8"/>
+  <!-- Phone linked to a PC: clean Signal Vermilion squircle, crisp high-contrast silhouettes. -->
+  <rect x="22" y="22" width="64" height="64" rx="15" fill="url(#bg)"/>
+  <path fill="#FCFBF8" d="M30,36h14a3,3 0 0 1 3,3v30a3,3 0 0 1 -3,3h-14a3,3 0 0 1 -3,-3v-30a3,3 0 0 1 3,-3z"/>
+  <path fill="#D9381E" d="M30,40h14v26h-14z"/>
+  <path fill="#FCFBF8" d="M58,44h20a2,2 0 0 1 2,2v18h-24v-18a2,2 0 0 1 2,-2z"/>
+  <path fill="#D9381E" d="M60,47h16v14h-16z"/>
+  <path fill="#FCFBF8" d="M53,66h30l-2,4h-26z"/>
+  <path stroke="#FCFBF8" stroke-width="3.4" stroke-linecap="round" d="M48,54h7"/>
 </svg>

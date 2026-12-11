@@ -1,26 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Architectural bridge arch + span + piers + keystone node inside the 66dp adaptive safe zone. -->
+<!-- Phone (left) linked to a PC (right). 108dp adaptive canvas, art kept inside the 66dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#FCFBF8"
-        android:strokeWidth="5.2"
-        android:strokeLineCap="round"
-        android:pathData="M40,58V52a14,14 0 0,1 28,0v6" />
-    <path
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#FCFBF8"
-        android:strokeWidth="4.6"
-        android:strokeLineCap="round"
-        android:pathData="M35,60h38" />
-    <path
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#FCFBF8"
-        android:strokeWidth="5.2"
-        android:strokeLineCap="round"
-        android:pathData="M41,60v8M67,60v8" />
-    <path
-        android:fillColor="#FCFBF8"
-        android:pathData="M54,47.6a3.4,3.4 0 1,0 0,6.8a3.4,3.4 0 1,0 0,-6.8z" />
+    <!-- phone -->
+    <path android:fillColor="#FCFBF8" android:pathData="M30,36h14a3,3 0 0 1 3,3v30a3,3 0 0 1 -3,3h-14a3,3 0 0 1 -3,-3v-30a3,3 0 0 1 3,-3z" />
+    <path android:fillColor="#D9381E" android:pathData="M30,40h14v26h-14z" />
+    <!-- PC -->
+    <path android:fillColor="#FCFBF8" android:pathData="M58,44h20a2,2 0 0 1 2,2v18h-24v-18a2,2 0 0 1 2,-2z" />
+    <path android:fillColor="#D9381E" android:pathData="M60,47h16v14h-16z" />
+    <path android:fillColor="#FCFBF8" android:pathData="M53,66h30l-2,4h-26z" />
+    <!-- link -->
+    <path android:strokeColor="#FCFBF8" android:strokeWidth="3.2" android:strokeLineCap="round" android:pathData="M48,54h7" />
 </vector>

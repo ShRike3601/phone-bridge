@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
-  <!-- Simplified 16-24 px variant of icon.svg so taskbar/tray icons stay razor sharp. -->
+  <!-- icon.svg simplified for 16-24 px (menus, title bars). -->
   <rect width="16" height="16" rx="4" fill="#D9381E"/>
-  <path fill="none" stroke="#FCFBF8" stroke-width="1.8" stroke-linecap="round" d="M4.2 9.5V7.6a3.8 3.8 0 0 1 7.6 0v1.9"/>
-  <path fill="none" stroke="#FCFBF8" stroke-width="1.7" stroke-linecap="round" d="M2.8 10h10.4"/>
-  <path fill="none" stroke="#FCFBF8" stroke-width="1.8" stroke-linecap="round" d="M4.5 10v2.8M11.5 10v2.8"/>
+  <rect x="4" y="2" width="8" height="12" rx="1.5" fill="#FCFBF8"/>
+  <rect x="5.2" y="3.2" width="5.6" height="8.6" fill="#D9381E"/>
 </svg>
