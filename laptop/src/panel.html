@@ -676,9 +676,16 @@ function show() {
 addEventListener('hashchange', show);
 
 // ---- state ----
-let S = null;
+let S = null, loadFails = 0;
 async function load() {
-  try { S = await api('state'); } catch (e) { return; }
+  try { S = await api('state'); loadFails = 0; } catch (e) {
+    if (++loadFails >= 2) {
+      $('status-t').textContent = 'Background app stopped or restarted';
+      $('status-s').textContent = 'Close this window and reopen Phone Bridge Link from the Start menu or taskbar tray.';
+      $('status-pill').textContent = 'Disconnected'; $('status-pill').className = 'pill';
+    }
+    return;
+  }
   $('ver').textContent = 'VER ' + S.version;
   $('laptop').textContent = S.laptop || 'This PC';
   $('wd').textContent = 'Phone to PC with no router; used first when this PC is near' + (S.wifiDirect ? ' · network ' + S.wifiDirect : '');
@@ -767,7 +774,14 @@ async function pair() {
   body.replaceChildren(h, el('p', null, 'Creating a one-time code…'));
   if (!dlg.open) dlg.showModal();
   let r;
-  try { r = await api('pair', ''); } catch (e) { body.append(el('p', null, 'Could not create a code. Is this PC on a network?')); return; }
+  try { r = await api('pair', ''); } catch (e) {
+    const msg = e.message === 'not found' || e instanceof TypeError
+      ? 'This window lost its connection to Phone Bridge Link (it restarted or stopped). Close this window and reopen Phone Bridge Link from the Start menu or tray.'
+      : 'Could not create a code. Is this PC on a network?';
+    const foot = el('div', 'foot'); const close = el('button', 'btn', 'Close'); close.onclick = () => dlg.close(); foot.append(close);
+    body.replaceChildren(h, el('p', null, msg), foot);
+    return;
+  }
   const before = (S?.phones || []).map(p => p.name + p.pairedAt).join();
   const qr = el('div', 'qr'); qr.innerHTML = r.svg; // made by Phone Bridge Link itself
   const warn = el('p', 'mono', 'Android 10+ only · Does not work with iPhone / iOS'); warn.style.color = 'var(--accent)'; warn.style.margin = '12px 0 0';
@@ -810,7 +824,11 @@ async function showApk() {
   body.replaceChildren(h, el('p', null, 'Preparing download QR code…'));
   if (!dlg.open) dlg.showModal();
   let r;
-  try { r = await api('app-qr'); } catch (e) { body.append(el('p', null, 'Could not load QR code.')); return; }
+  try { r = await api('app-qr'); } catch (e) {
+    const foot = el('div', 'foot'); const close = el('button', 'btn', 'Close'); close.onclick = () => dlg.close(); foot.append(close);
+    body.replaceChildren(h, el('p', null, 'Could not reach Phone Bridge Link. Close this window and reopen it from the Start menu or tray.'), foot);
+    return;
+  }
   const qr = el('div', 'qr'); qr.innerHTML = r.svg; // generated locally by Phone Bridge Link
   const warn = el('p', 'mono', 'Android 10+ only · Does not work with iPhone / iOS'); warn.style.color = 'var(--accent)'; warn.style.margin = '12px 0 0';
   const steps = el('ol', 'steps');
