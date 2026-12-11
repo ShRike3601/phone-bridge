@@ -22,7 +22,7 @@ fun MainActivity.settingsView(): View {
     if (paired()) {
         section("Connection",
             row("Bridge", if (on()) "On: stays linked to your PC" else "Off: no network activity at all", end = switch(on())) { setOn(!on()) },
-            row("Link", Links.label(Links.mode(prefs)), end = icon(R.drawable.ic_chevron, col(R.color.sub))) { chooseLink() },
+            row("Link", Links.label(Links.mode(prefs)) + (WifiDirect.ssid(prefs)?.let { " · Wi-Fi Direct: $it" } ?: ""), end = icon(R.drawable.ic_chevron, col(R.color.sub))) { chooseLink() },
             row("Tailscale only when away",
                 if (!Tailscale.installed(this)) "Install Tailscale to reach your PC from anywhere"
                 else "Turned on when your PC is out of reach at home, off when you're back",

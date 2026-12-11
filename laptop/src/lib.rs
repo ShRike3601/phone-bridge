@@ -453,6 +453,7 @@ pub async fn serve() -> Result<(), String> {
         .route("/roots", get(roots))
         // The phone learns new addresses here (e.g. Tailscale installed after pairing) so it can reach us from anywhere.
         .route("/addrs", get(|| async { local_ipv4s().map(Json).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR) }))
+        .route("/wifidirect", get(wd_creds))
         .route("/list", get(list))
         .route("/file", get(file))
         .route("/thumb", get(thumb))
@@ -499,6 +500,11 @@ async fn auth(mut req: Request, next: Next) -> Result<Response, StatusCode> {
         log("rejected a request with an unknown device token");
         Err(StatusCode::UNAUTHORIZED)
     }
+}
+
+async fn wd_creds() -> Result<Json<serde_json::Value>, StatusCode> {
+    let c = wifidirect::creds().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Json(serde_json::json!({ "ssid": c.ssid, "pass": c.pass })))
 }
 
 #[derive(Deserialize)]

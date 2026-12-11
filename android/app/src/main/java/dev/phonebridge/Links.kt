@@ -89,10 +89,10 @@ object Links {
         p.edit().putString("hosts", merged.joinToString(",")).apply()
     }
 
-    fun lostMessage(mode: String) = when (mode) {
+    fun lostMessage(mode: String, ssid: String? = null) = when (mode) {
         "usb" -> "USB cable link lost: waiting for it.\nPlug in the cable (USB debugging on), or change the link in Settings."
         "wifi" -> "Wi-Fi link lost: waiting for your PC on Wi-Fi."
-        "wifidirect" -> "Wi-Fi Direct link lost: waiting for your PC's own network.\nIs your PC on and near? Tailscale on this phone blocks Wi-Fi Direct: turn it off while you use it."
+        "wifidirect" -> "Could not connect to Wi-Fi Direct${ssid?.let { " ($it)" } ?: ""}.\nMake sure Wi-Fi is on, Tailscale VPN is off, and if you removed a phone on your PC, re-pair once (PC network name rotates when a phone is removed)."
         "internet" -> "Internet link lost: waiting for your PC.\nIs Tailscale on, on both the phone and the PC?"
         else -> "PC not reachable on any link."
     }

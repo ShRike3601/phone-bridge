@@ -317,9 +317,9 @@ class MainActivity : Activity() {
         val modes = Links.MODES
         AlertDialog.Builder(this).setTitle("How to reach the PC")
             .setSingleChoiceItems(modes.map { Links.label(it) }.toTypedArray(), modes.indexOf(Links.mode(prefs))) { d, i ->
-                prefs.edit().putString("link", modes[i]).apply()
                 WifiDirect.resetCooldown()
                 host = null
+                prefs.edit().putString("link", modes[i]).apply()
                 d.dismiss()
                 refresh()
             }.show()
@@ -555,9 +555,9 @@ class MainActivity : Activity() {
                 throw IOException("Wi-Fi Direct wasn't included in pairing: pair again to use it.")
             }
             if (mode == "wifidirect" && WifiDirect.network != null) {
-                throw IOException("Joined Wi-Fi Direct, but the PC did not answer on ${WifiDirect.host}. Check Windows Firewall on your PC.")
+                throw IOException("Joined Wi-Fi Direct (${WifiDirect.ssid(prefs)}), but the PC did not answer on ${WifiDirect.host}. Check Windows Firewall on your PC.")
             }
-            throw IOException(Links.lostMessage(mode))
+            throw IOException(Links.lostMessage(mode, WifiDirect.ssid(prefs)))
         }
         val known = prefs.getString("hosts", "")!!.split(',').filter { it.isNotEmpty() }
         val h = discover() ?: scan() ?: throw IOException("PC not found on this network")

@@ -87,7 +87,7 @@ class LinkService : Service() {
                     away != null -> away
                     Links.mode(prefs) != "wifidirect" -> "PC not reachable · trying again"
                     vpn -> "Tailscale is on: it blocks Wi-Fi Direct · turn Tailscale off, or use Automatic"
-                    else -> "Waiting for the PC's Wi-Fi Direct network"
+                    else -> "Looking for Wi-Fi Direct (${WifiDirect.ssid(prefs) ?: "not paired"})"
                 }, false)
                 try { Thread.sleep(wait) } catch (e: InterruptedException) { wait = 5_000L; continue } // link mode changed: look now
                 wait = minOf(wait * 2, 60_000) // far from home: try less often to save battery
@@ -97,6 +97,10 @@ class LinkService : Service() {
             if (Links.rank(host) < 3) Tailscale.home(this) // home again: Tailscale isn't needed
             connected(host)
             runCatching { Links.learn(prefs, org.json.JSONArray(api.get(host, "/addrs")).let { a -> List(a.length()) { a.getString(it) } }) }
+            runCatching {
+                val wd = org.json.JSONObject(api.get(host, "/wifidirect"))
+                WifiDirect.save(prefs, wd.optString("ssid"), wd.optString("pass"))
+            }
             try { listen(api, host) } catch (e: Exception) { android.util.Log.w("pb", "link dropped: $e") } // look again
         }
     }

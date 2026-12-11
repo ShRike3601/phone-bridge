@@ -26,6 +26,7 @@ object WifiDirect {
     @Volatile var network: Network? = null
     @Volatile private var ipReady = false
     private var callback: ConnectivityManager.NetworkCallback? = null
+    private var waiters = 0
     @Volatile private var failedAt = 0L
     /** Auto mode: after a failed join (laptop not in range), don't ask Android again for this long. */
     private const val RETRY_MS = 15 * 60_000L
@@ -33,6 +34,7 @@ object WifiDirect {
     fun resetCooldown() { failedAt = 0L }
 
     fun configured(p: SharedPreferences) = p.contains("wd_ssid")
+    fun ssid(p: SharedPreferences): String? = p.getString("wd_ssid", null)
 
     /** WPA2 limits: SSID 1–32 bytes, passphrase 8–63 printable ASCII characters. */
     fun valid(ssid: String?, pass: String?) =
@@ -40,12 +42,16 @@ object WifiDirect {
 
     /** From the pairing link's `w` (SSID) and `k` (passphrase). A laptop without them clears the old ones. */
     fun fromPairing(p: SharedPreferences, u: Uri) {
-        val ssid = u.getQueryParameter("w")
-        val pass = u.getQueryParameter("k")
-        if (valid(ssid, pass)) {
-            p.edit().putString("wd_ssid", ssid).apply()
-            Vault.putSecret(p, "wd_pass", pass!!)
-        } else p.edit().remove("wd_ssid").remove("wd_pass_enc").apply()
+        if (!save(p, u.getQueryParameter("w"), u.getQueryParameter("k"))) {
+            p.edit().remove("wd_ssid").remove("wd_pass_enc").apply()
+        }
+    }
+
+    fun save(p: SharedPreferences, ssid: String?, pass: String?): Boolean {
+        if (!valid(ssid, pass)) return false
+        p.edit().putString("wd_ssid", ssid).apply()
+        Vault.putSecret(p, "wd_pass", pass!!)
+        return true
     }
 
     /**
@@ -56,6 +62,7 @@ object WifiDirect {
     fun join(c: Context, p: SharedPreferences, waitMs: Long = 30_000): Network? {
         network?.let { return it }
         if (!configured(p)) return null
+        val cbRef: ConnectivityManager.NetworkCallback
         synchronized(this) {
             if (callback == null) {
                 if (System.currentTimeMillis() - failedAt < RETRY_MS) return null
@@ -95,17 +102,30 @@ object WifiDirect {
                 callback = cb
                 cm(c).requestNetwork(req, cb)
             }
+            cbRef = callback!!
+            waiters++
         }
-        val end = System.currentTimeMillis() + waitMs
-        while (network == null && callback != null && System.currentTimeMillis() < end) {
-            try { Thread.sleep(250) } catch (e: InterruptedException) { Thread.currentThread().interrupt(); break } // caller wants to stop
+        try {
+            val end = System.currentTimeMillis() + waitMs
+            while (network == null && callback === cbRef && System.currentTimeMillis() < end) {
+                try { Thread.sleep(250) } catch (e: InterruptedException) { Thread.currentThread().interrupt(); break } // caller wants to stop
+            }
+            // Wait briefly for DHCP to finish assigning an IPv4 address after L2 association before pinging.
+            val dhcpEnd = minOf(end, System.currentTimeMillis() + 2500)
+            while (network != null && !ipReady && callback === cbRef && System.currentTimeMillis() < dhcpEnd) {
+                try { Thread.sleep(150) } catch (e: InterruptedException) { Thread.currentThread().interrupt(); break }
+            }
+        } finally {
+            var drop = false
+            synchronized(this) {
+                waiters--
+                if (network == null && waiters == 0 && callback === cbRef) {
+                    failedAt = System.currentTimeMillis()
+                    drop = true
+                }
+            }
+            if (drop) release(c)
         }
-        // Wait briefly for DHCP to finish assigning an IPv4 address after L2 association before pinging.
-        val dhcpEnd = minOf(end, System.currentTimeMillis() + 2500)
-        while (network != null && !ipReady && callback != null && System.currentTimeMillis() < dhcpEnd) {
-            try { Thread.sleep(150) } catch (e: InterruptedException) { Thread.currentThread().interrupt(); break }
-        }
-        if (network == null) { release(c); failedAt = System.currentTimeMillis() }
         return network
     }
 
