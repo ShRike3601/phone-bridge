@@ -43,13 +43,11 @@ fun MainActivity.homeView(animate: Boolean = false): View {
         revealed.add(quickHdr)
 
         val sharing = ScreenService.active
-        val mirror = prefs.getBoolean("mirror", false)
         val tiles = listOf(
             tile(if (sharing) R.drawable.ic_stop else R.drawable.ic_cast, if (sharing) "Stop sharing" else "Share screen",
                 if (sharing) "Streaming live" else "Mirror phone to PC", sharing) { toggleShare() },
             tile(R.drawable.ic_send, "Send clipboard", "Copy to PC") { sendClip() },
             tile(R.drawable.ic_paste, "Get clipboard", "Pull from PC") { getClip() },
-            tile(R.drawable.ic_notifications, "Notifications", if (mirror) "Mirroring on" else "Off", mirror) { toggleMirror() },
         )
         tiles.chunked(2).forEach { pair ->
             val rowBox = LinearLayout(this).apply {

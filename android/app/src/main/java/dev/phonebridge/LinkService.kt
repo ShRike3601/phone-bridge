@@ -99,7 +99,7 @@ class LinkService : Service() {
         }
     }
 
-    /** One event per line: `file <id>\t<name>\t<size>`, `reply <key>\t<text>`, `dismiss <key>` (notes from the laptop's toasts) or `ping` (keep-alive, every 20 s). */
+    /** One event per line: `file <id>\t<name>\t<size>`, `ring`, or `ping` (keep-alive, every 20 s). */
     private fun listen(api: Api, host: String) {
         val prefs = getSharedPreferences("pb", MODE_PRIVATE)
         var hits = 0
@@ -114,11 +114,6 @@ class LinkService : Service() {
                     if (hits >= Links.UPGRADE_AFTER) throw IOException("better link")
                 }
                 if (l == "ring") Ring.start(applicationContext)
-                if (l.startsWith("reply ")) {
-                    val (k, t) = l.removePrefix("reply ").split('\t', limit = 2).map(NotifyService::unescape)
-                    NotifyService.reply(this, k, t)
-                }
-                if (l.startsWith("dismiss ")) NotifyService.dismiss(NotifyService.unescape(l.removePrefix("dismiss ")))
                 if (l.startsWith("file ")) {
                     val (id, name, _) = l.removePrefix("file ").split('\t')
                     try { receive(api, host, id, name) } catch (e: IOException) {

@@ -130,7 +130,7 @@ pub async fn events(Extension(who): Extension<crate::Caller>, ConnectInfo(peer):
         Some(("ping".to_string(), ()))
     });
     let s = futures_util::stream::iter(first)
-        .chain(futures_util::stream::select(futures_util::stream::select(live, pings), crate::notes::lines_for(who.0.clone())))
+        .chain(futures_util::stream::select(live, pings))
         .take_until(pause) // Pause in the tray ends the stream; the phone gets 503 until Resume
         .map(move |l| {
             let _keep = &online;

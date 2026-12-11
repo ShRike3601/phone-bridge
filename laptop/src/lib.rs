@@ -99,7 +99,7 @@ pub fn open_window(url: &str) {
 /// filtered to plain characters because it is embedded in a script.
 pub fn notify(title: &str, body: &str) {
     let clean = |s: &str| s.chars().filter(|c| !c.is_control()).take(200).collect::<String>();
-    if let Err(e) = notes::show(&clean(title), &clean(body), None) {
+    if let Err(e) = notes::show(&clean(title), &clean(body)) {
         log(&format!("toast failed: {e}"));
     }
 }
@@ -438,8 +438,6 @@ pub async fn serve() -> Result<(), String> {
         .route("/app/version", get(update::version))
         .route("/app.apk", get(update::download))
         .route("/clipboard", get(desk::clip_get).post(desk::clip_set))
-        .route("/notify", post(notes::posted))
-        .route("/notify/removed", post(notes::removed))
         .route("/info", get(desk::info))
         .route("/delete", post(delete))
         .route("/upload", post(upload))

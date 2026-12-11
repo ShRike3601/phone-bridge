@@ -36,7 +36,6 @@ Wi-Fi Direct: nothing goes through anyone's server, and there is no account to m
 - Browse the folders you choose on your PC from your phone, and download or delete files
 - Send files both ways: from any app's Share menu, or by dropping them on the Phone Bridge Link window
 - View your phone's screen live on the PC, full screen, and take screenshots
-- Phone notifications on the PC, with Reply and Dismiss
 - Copy on one, paste on the other
 - Find my phone: ring it at full volume, even on silent
 - Optional: reach the PC from anywhere through your own Tailscale network
@@ -46,4 +45,4 @@ pairing), the phone sees only the folders you share, and nothing is collected or
 
 Needs the Phone Bridge Link companion app on your phone (Android 10 or newer; iPhone/iOS is not supported). It is not on Google Play: download `PhoneBridgeLink.apk` from https://github.com/ShRike3601/phone-bridge/releases/latest/download/PhoneBridgeLink.apk (or scan the "Get Android app" QR code inside this Windows app), then pair by scanning the pairing QR code.
 
-**Search terms:** phone link, android, file transfer, screen mirroring, notifications
+**Search terms:** phone link, android, file transfer, screen mirroring, clipboard

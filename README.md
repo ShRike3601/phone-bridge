@@ -1,6 +1,6 @@
 # Phone Bridge Link
 
-Your Android phone and your Windows PC, directly connected: files, screen, notifications and
+Your Android phone and your Windows PC, directly connected: files, screen, and
 clipboard. No cloud, no account, no server: a private alternative to Microsoft Phone Link.
 
 - **Privacy policy:** [release/privacy-policy.md](release/privacy-policy.md)
@@ -10,7 +10,6 @@ clipboard. No cloud, no account, no server: a private alternative to Microsoft P
 - Browse the folders you share on the PC from the phone; download, delete (to the Recycle Bin)
 - Send files both ways: the phone's Share menu, or drop files on the PC window
 - View your phone's screen on the PC (full screen, turns with the phone, screenshot button)
-- Phone notifications on the PC, with Reply and Dismiss
 - Clipboard both ways, Find my phone
 - Links, best first: USB cable, Wi-Fi Direct, home Wi-Fi, and your own Tailscale network only while away
 

@@ -190,7 +190,7 @@ class MainActivity : Activity() {
     /** With the lock on, the app hides its content until fingerprint/face/PIN succeeds; re-locks after a minute away. */
     override fun onResume() {
         super.onResume()
-        redrawHome() // share / mirror may have changed while away
+        redrawHome() // share state may have changed while away
         val lock = prefs.getBoolean("lock", false)
         // With the lock on, the Recents thumbnail and screenshots don't show the files either.
         if (lock) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
@@ -331,17 +331,6 @@ class MainActivity : Activity() {
         getSystemService(android.content.ClipboardManager::class.java)
             .setPrimaryClip(android.content.ClipData.newPlainText("From PC", t))
         toast(if (t.isEmpty()) "PC clipboard is empty" else "Copied from the PC")
-    }
-
-    internal fun toggleMirror() {
-        val v = !prefs.getBoolean("mirror", false)
-        prefs.edit().putBoolean("mirror", v).apply()
-        redrawHome()
-        val granted = android.provider.Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(packageName) == true
-        if (v && !granted) {
-            toast("Allow \"Phone Bridge Link: mirror to PC\" on the next screen")
-            startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-        } else toast(if (v) "Notifications will show on your PC" else "Notification mirroring off")
     }
 
     internal fun toggleLock() {

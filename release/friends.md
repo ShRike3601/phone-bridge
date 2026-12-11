@@ -12,7 +12,7 @@ You need a Windows 10/11 PC and an Android phone (Android 10 or newer). Does **n
 1. Open `PhoneBridgeLink.apk` from `https://github.com/ShRike3601/phone-bridge/releases/latest/download/PhoneBridgeLink.apk` (or scan the **Get Android app** QR code inside the PC app). Android asks to allow installing from that app
    (Files / WhatsApp / browser): allow it for this once, then tap Install.
    Google Play Protect may say it doesn't know the app: tap "More details › Install anyway".
-2. Open Phone Bridge Link on the phone and allow notifications.
+2. Open Phone Bridge Link on the phone.
 
 ## Pair them (once)
 1. On the PC: Phone Bridge Link › Phones › **Pair a phone**. A QR code shows for 5 minutes.
@@ -21,6 +21,6 @@ You need a Windows 10/11 PC and an Android phone (Android 10 or newer). Does **n
 
 ## Good to know
 - Works on the same Wi-Fi, over a USB cable, or with no router at all (Wi-Fi Direct).
-- The phone's Settings and Home screens have: notification mirroring, link mode, Tailscale only when away, and app lock.
+- The phone's Settings screen has: link mode, Tailscale only when away, and app lock.
 - Remove a phone any time: PC › Phones › Remove. That phone can't connect any more.
 - Updates for the phone app come from my PC's builds; I'll send new APKs.

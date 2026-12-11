@@ -16,7 +16,7 @@
     <DisplayName>Phone Bridge Link</DisplayName>
     <PublisherDisplayName>ShRike</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
-    <Description>Your Android phone (Android 10+) and this PC, directly connected: files, screen, notifications. No cloud, no account. Does not support iPhone/iOS.</Description>
+    <Description>Your Android phone (Android 10+) and this PC, directly connected: files, screen, clipboard. No cloud, no account. Does not support iPhone/iOS.</Description>
   </Properties>
 
   <Dependencies>
