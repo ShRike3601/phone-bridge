@@ -1,6 +1,6 @@
 //! Wi-Fi Direct link: the laptop hosts its own Wi-Fi network (an autonomous Wi-Fi Direct group in
 //! "legacy" mode, i.e. a WPA2 access point any phone can join with SSID + passphrase) while it stays
-//! on the home router. The phone joins it only for Phone Bridge traffic, so the link works with no
+//! on the home router. The phone joins it only for Phone Bridge Link traffic, so the link works with no
 //! router at all. Same TLS + token as every other link.
 
 use std::{

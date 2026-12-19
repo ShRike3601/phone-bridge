@@ -9,7 +9,7 @@ import android.content.Intent
 
 /**
  * Tailscale only while away: when the laptop answers on no home link (cable, Wi-Fi, Wi-Fi Direct),
- * Phone Bridge asks the Tailscale app to connect (its public automation broadcast), and to disconnect
+ * Phone Bridge Link asks the Tailscale app to connect (its public automation broadcast), and to disconnect
  * again once a home link answers or the bridge is turned off. It only turns off what it turned on.
  * If the broadcast doesn't take, a notification offers one tap to do it. The laptop does the same on
  * its side (laptop/src/tailscale.rs). Off with Settings › "Tailscale only when away".

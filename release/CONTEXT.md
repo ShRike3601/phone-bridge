@@ -1,4 +1,4 @@
-# release: getting Phone Bridge to other people
+# release: getting Phone Bridge Link to other people
 
 | File | What |
 |---|---|

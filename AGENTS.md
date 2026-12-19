@@ -1,7 +1,7 @@
 # phone-bridge: entry file
 
-Private replacement for Microsoft Phone Link: a Rust background program on the Windows laptop
-plus an Android app (Oppo Find X9). Offline-first, end-to-end encrypted, no cloud, no Play Store.
+Private wireless bridge between a Windows PC (Rust background program)
+and an Android phone (Kotlin app). Offline-first, end-to-end encrypted, no cloud, no Play Store.
 Recipe: two code shelves (laptop/, android/) sharing one rule shelf (_shared/).
 
 ## Where things live

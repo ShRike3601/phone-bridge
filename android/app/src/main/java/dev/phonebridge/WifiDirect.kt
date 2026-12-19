@@ -15,7 +15,7 @@ import java.net.Inet4Address
  * Wi-Fi Direct link: the laptop hosts its own WPA2 network (SSID + passphrase from pairing), so the
  * phone reaches it with no router. Joined with a [WifiNetworkSpecifier] request: a local-only network
  * that never becomes the phone's default (normal Wi-Fi / mobile data keep carrying everything else).
- * Only Phone Bridge sockets are bound to it ([Api] does that for [host]).
+ * Only Phone Bridge Link sockets are bound to it ([Api] does that for [host]).
  *
  * [LinkService] owns the request: it joins only when needed and releases when a better link answers.
  * Android asks the user once ("connect to DIRECT-PB-…?"); later joins of the same network are silent.
@@ -145,7 +145,7 @@ object WifiDirect {
     }
 
     /**
-     * A VPN such as Tailscale is on: Android then lets an app use only the VPN, so Phone Bridge can't
+     * A VPN such as Tailscale is on: Android then lets an app use only the VPN, so Phone Bridge Link can't
      * reach the group even after joining it (netd: "can't select networks other than <vpn>").
      */
     fun vpnOn(c: Context) = cm(c).let { m -> m.getNetworkCapabilities(m.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true }

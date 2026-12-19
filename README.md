@@ -1,7 +1,7 @@
 # Phone Bridge Link
 
 Your Android phone and your Windows PC, directly connected: files, screen, and
-clipboard. No cloud, no account, no server: a private alternative to Microsoft Phone Link.
+clipboard. No cloud, no account, no server — completely private and offline-first.
 
 - **Privacy policy:** [release/privacy-policy.md](release/privacy-policy.md)
 - **Install it (for friends):** [release/friends.md](release/friends.md)

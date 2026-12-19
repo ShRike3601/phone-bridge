@@ -1,8 +1,8 @@
 //! Tailscale only when it's needed. After a one-time setup (one Windows admin prompt), Tailscale no
-//! longer starts with Windows and its tray app no longer starts at sign-in; Phone Bridge starts the
+//! longer starts with Windows and its tray app no longer starts at sign-in; Phone Bridge Link starts the
 //! Tailscale service when the phone has left the home links (cable, Wi-Fi, Wi-Fi Direct) and stops it
-//! when the phone is back, nobody used it for a while, or Phone Bridge is paused or quit.
-//! Without the setup, Phone Bridge leaves Tailscale alone.
+//! when the phone is back, nobody used it for a while, or Phone Bridge Link is turned off or quit.
+//! Without the setup, Phone Bridge Link leaves Tailscale alone.
 
 use std::{
     os::windows::process::CommandExt,

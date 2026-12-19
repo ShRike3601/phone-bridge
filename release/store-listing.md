@@ -45,4 +45,4 @@ pairing), the phone sees only the folders you share, and nothing is collected or
 
 Needs the Phone Bridge Link companion app on your phone (Android 10 or newer; iPhone/iOS is not supported). It is not on Google Play: download `PhoneBridgeLink.apk` from https://github.com/ShRike3601/phone-bridge/releases/latest/download/PhoneBridgeLink.apk (or scan the "Get Android app" QR code inside this Windows app), then pair by scanning the pairing QR code.
 
-**Search terms:** phone link, android, file transfer, screen mirroring, clipboard
+**Search terms:** android companion, wireless transfer, file transfer, screen mirroring, clipboard

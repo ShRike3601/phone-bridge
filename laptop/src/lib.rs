@@ -492,6 +492,15 @@ pub async fn serve() -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+fn eq_ct(a: &str, b: &str) -> bool {
+    let (ab, bb) = (a.as_bytes(), b.as_bytes());
+    let mut diff = (ab.len() ^ bb.len()) as u8;
+    for i in 0..ab.len().min(bb.len()) {
+        diff |= ab[i] ^ bb[i];
+    }
+    diff == 0
+}
+
 async fn auth(mut req: Request, next: Next) -> Result<Response, StatusCode> {
     if *paused().borrow() {
         return Err(StatusCode::SERVICE_UNAVAILABLE);
@@ -504,7 +513,7 @@ async fn auth(mut req: Request, next: Next) -> Result<Response, StatusCode> {
         .ok_or(StatusCode::UNAUTHORIZED)?;
     let h = hash(tok);
     // Read on every request so `phone-bridge revoke` takes effect without a restart.
-    if load_devices().iter().any(|d| d.token_hash == h) {
+    if load_devices().iter().any(|d| eq_ct(&d.token_hash, &h)) {
         req.extensions_mut().insert(Caller(h));
         Ok(next.run(req).await)
     } else {
@@ -547,7 +556,7 @@ async fn pair(Json(r): Json<PairReq>) -> Result<Json<serde_json::Value>, StatusC
         .ok_or(StatusCode::FORBIDDEN);
     let _ = fs::remove_file(&p); // used up either way
     let pending = pending?;
-    if pending.expires < now() || pending.token_hash != hash(&r.token) {
+    if pending.expires < now() || !eq_ct(&pending.token_hash, &hash(&r.token)) {
         // Any wrong or late attempt burns the code: pair again.
         log("pairing attempt rejected; code discarded");
         notify("Pairing attempt rejected", "A device sent a wrong or expired pairing code. Nothing was shared.");
@@ -847,5 +856,8 @@ mod tests {
         assert_eq!(ipv4_rank(ts), 2);
         let listed = local_ipv4s().unwrap();
         assert!(listed.iter().all(|ip| !ip.starts_with("169.254.")));
+        assert!(eq_ct("abc123", "abc123"));
+        assert!(!eq_ct("abc123", "abc124"));
+        assert!(!eq_ct("abc123", "abc12"));
     }
 }
