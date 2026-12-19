@@ -598,9 +598,9 @@
           <div class="grow"><div class="t" id="laptop">…</div><div class="s">Phones reach it over the cable, Wi-Fi, Wi-Fi Direct or Tailscale, always encrypted</div></div>
         </div>
         <div class="row">
-          <span class="tile"><svg viewBox="0 0 20 20"><rect x="5" y="3.5" width="3" height="13" rx="1"/><rect x="12" y="3.5" width="3" height="13" rx="1"/></svg></span>
-          <div class="grow"><div class="t">Pause Phone Bridge Link</div><div class="s">Phones can't connect until you turn this off</div></div>
-          <label class="switch"><input type="checkbox" id="pause" aria-label="Pause Phone Bridge Link"><span></span></label>
+          <span class="tile"><svg viewBox="0 0 20 20"><path d="M10 3v7M6.2 5.5a6 6 0 1 0 7.6 0"/></svg></span>
+          <div class="grow"><div class="t">Phone Bridge Link</div><div class="s" id="bridge-s">On: phones can connect to this PC</div></div>
+          <label class="switch"><input type="checkbox" id="bridge" aria-label="Phone Bridge Link On or Off"><span></span></label>
         </div>
       </div>
     </div>
@@ -643,7 +643,7 @@
       <h2>Connections</h2>
       <div class="card rows">
         <div class="row"><span class="tile"><svg viewBox="0 0 20 20"><path d="M10 2.5v11M7 5.5l3-3 3 3M6 9v2.5l4 2 4-2V9M10 13.5v4"/></svg></span><div class="grow"><div class="t">USB cable</div><div class="s">Fastest. Used whenever the cable is plugged in</div></div></div>
-        <div class="row"><span class="tile"><svg viewBox="0 0 20 20"><circle cx="5" cy="10" r="2"/><circle cx="15" cy="10" r="2"/><path d="M7 10h6"/></svg></span><div class="grow"><div class="t">Wi-Fi Direct</div><div class="s" id="wd">Phone to PC with no router</div></div></div>
+        <div class="row"><span class="tile"><svg viewBox="0 0 20 20"><circle cx="5" cy="10" r="2"/><circle cx="15" cy="10" r="2"/><path d="M7 10h6"/></svg></span><div class="grow"><div class="t">Wi-Fi Direct</div><div class="s" id="wd">Turns on automatically when your phone switches to Wi-Fi Direct, or switch on here when away with no router</div></div><label class="switch"><input type="checkbox" id="wd-on" aria-label="Wi-Fi Direct hotspot"><span></span></label></div>
         <div class="row"><span class="tile"><svg viewBox="0 0 20 20"><path d="M2.5 8a11 11 0 0 1 15 0M5 11a7.5 7.5 0 0 1 10 0M7.5 14a3.5 3.5 0 0 1 5 0"/></svg></span><div class="grow"><div class="t">Wi-Fi</div><div class="s">When both are on the same Wi-Fi network</div></div></div>
         <div class="row"><span class="tile"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M2.5 10h15M10 2.5c2.2 2.2 2.2 12.8 0 15M10 2.5c-2.2 2.2-2.2 12.8 0 15"/></svg></span><div class="grow"><div class="t">Tailscale only when away</div><div class="s" id="ts-s">Reaches this PC from anywhere, like mobile data</div></div>
           <button class="btn" id="ts-now" hidden>Turn on now</button>
@@ -729,11 +729,14 @@ async function load() {
   }
   $('ver').textContent = 'VER ' + S.version;
   $('laptop').textContent = S.laptop || 'This PC';
-  $('wd').textContent = 'Phone to PC with no router; used first when this PC is near' + (S.wifiDirect ? ' · network ' + S.wifiDirect : '');
+  $('wd').textContent = S.wifiDirectOn
+    ? 'On' + (S.wifiDirect ? ' · network ' + S.wifiDirect : '') + (S.wifiDirectManual ? ' (stays on until turned off)' : ' (started for your phone · turns off when done so PC Wi-Fi stays stable)')
+    : 'Off · turns on when your phone switches to Wi-Fi Direct, or switch on here when away with no router';
+  $('wd-on').checked = S.wifiDirectManual || S.wifiDirectOn;
   const pill = $('status-pill');
-  if (S.paused) {
-    $('status-t').textContent = 'Paused'; $('status-s').textContent = 'Phones can’t connect until you resume.';
-    pill.textContent = 'Paused'; pill.className = 'pill';
+  if (!S.on) {
+    $('status-t').textContent = 'Bridge is off'; $('status-s').textContent = 'Phones can’t connect until you turn Phone Bridge Link on.';
+    pill.textContent = 'Off'; pill.className = 'pill';
   } else if (S.connected) {
     const [name, link] = S.connected.split(' connected over ');
     $('status-t').textContent = name + ' is connected'; $('status-s').textContent = 'Over ' + (link || 'a private link') + ', end-to-end encrypted';
@@ -743,7 +746,8 @@ async function load() {
     $('status-s').textContent = S.phones.length ? 'Turn on Phone Bridge Link on your Android phone, or plug in the USB cable.' : 'Requires an Android 10+ phone (iPhone / iOS is not supported). Pair your phone to get started.';
     pill.textContent = 'Offline'; pill.className = 'pill';
   }
-  $('pause').checked = S.paused;
+  $('bridge').checked = S.on;
+  $('bridge-s').textContent = S.on ? 'On: phones can connect to this PC' : 'Off: no phones can connect';
   $('autostart').checked = S.autostart;
   $('act-screen').setAttribute('aria-disabled', String(!S.sharing));
   $('act-screen-s').textContent = S.sharing ? 'Show the shared screen' : 'Start sharing on your phone first';
@@ -904,7 +908,13 @@ $('act-ring').onclick = async () => {
   const r = await fetch('ring', { method: 'POST' });
   toast(r.ok ? 'Ringing your phone. Stop it on the phone.' : 'Your phone isn’t connected right now');
 };
-$('pause').onchange = e => api('pause', e.target.checked ? 1 : 0).then(load);
+$('bridge').onchange = e => api('bridge', e.target.checked ? 1 : 0).then(load);
+$('wd-on').onchange = async e => {
+  const on = e.target.checked;
+  const r = await fetch('api/wifidirect', { method: 'POST', body: on ? '1' : '0' });
+  if (!r.ok) { toast(await r.text() || 'Could not change Wi-Fi Direct'); }
+  load();
+};
 $('autostart').onchange = e => api('autostart', e.target.checked ? 1 : 0).then(
   () => toast(e.target.checked ? 'Phone Bridge Link will start when you sign in' : 'Phone Bridge Link won’t start by itself'),
   () => { toast('Windows did not allow the change'); load(); });

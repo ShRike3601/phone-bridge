@@ -54,15 +54,19 @@ pub fn link_kind(ip: IpAddr) -> &'static str {
 pub struct Online(u64, &'static str);
 
 pub fn online(name: &str, peer: IpAddr) -> Online {
+    let kind = link_kind(peer);
     let id = {
         let mut s = STATUS.lock().unwrap();
         s.0 += 1;
-        s.1 = Some(format!("{name} connected over {}", link_kind(peer)));
+        s.1 = Some(format!("{name} connected over {kind}"));
         s.0
     };
     refresh();
-    crate::tailscale::link(link_kind(peer), true);
-    Online(id, link_kind(peer))
+    crate::tailscale::link(kind, true);
+    if kind == "Wi-Fi Direct" {
+        crate::wifidirect::client(true);
+    }
+    Online(id, kind)
 }
 
 impl Drop for Online {
@@ -74,6 +78,9 @@ impl Drop for Online {
             }
         }
         crate::tailscale::link(self.1, false);
+        if self.1 == "Wi-Fi Direct" {
+            crate::wifidirect::client(false);
+        }
         refresh();
     }
 }
@@ -111,7 +118,7 @@ pub async fn pick_folder() -> Option<String> {
 
 fn tip() -> String {
     if *paused().borrow() {
-        return "Phone Bridge Link · paused".into();
+        return "Phone Bridge Link · off".into();
     }
     match &STATUS.lock().unwrap().1 {
         Some(s) => format!("Phone Bridge Link · {s}"),
@@ -245,7 +252,7 @@ unsafe fn build_menu(m: HMENU) {
     item(m, RING, "Find my phone", true, false);
     item(m, PAIR, "Pair a phone…", true, false);
     let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
-    item(m, PAUSE, if *paused().borrow() { "Resume Phone Bridge Link" } else { "Pause Phone Bridge Link" }, true, false);
+    item(m, PAUSE, if *paused().borrow() { "Turn Phone Bridge Link on" } else { "Turn Phone Bridge Link off" }, true, false);
     item(m, QUIT, "Quit", true, false);
 }
 
@@ -280,10 +287,11 @@ unsafe fn act(h: HWND, cmd: usize) {
         }
         PAIR => crate::open_panel("#pair").unwrap_or_else(|e| log(&e)),
         PAUSE => {
-            let p = !*paused().borrow();
-            paused().send_replace(p);
+            let off = !*paused().borrow();
+            paused().send_replace(off);
             crate::tailscale::apply();
-            log(if p { "paused from the tray" } else { "resumed from the tray" });
+            crate::wifidirect::sync_pause();
+            log(if off { "turned off from the tray" } else { "turned on from the tray" });
             refresh();
         }
         QUIT => {

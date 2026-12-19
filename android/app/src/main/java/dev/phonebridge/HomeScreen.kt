@@ -91,6 +91,11 @@ private fun MainActivity.hero(): View {
             button = "Turn bridge on" to { setOn(true) }
         }
         h != null -> { heading = "Connected to"; big = name ?: "your PC" }
+        lastError == "WIFI_OFF" -> {
+            heading = "Wi-Fi is turned off"; big = name ?: "Your PC"
+            sub = "Turn Wi-Fi on so your phone can reach ${WifiDirect.ssid(prefs) ?: "your PC’s Wi-Fi Direct network"}."
+            button = "Turn Wi-Fi on" to { openWifiPanel() }
+        }
         lastError != null -> {
             heading = "Can't reach"; big = name ?: "your PC"
             sub = lastError
@@ -127,17 +132,34 @@ private fun MainActivity.hero(): View {
         }, lp(WRAP, WRAP).apply { topMargin = dp(16) })
     }
     if (sub != null) card.addView(label(sub, 13.5f, col(R.color.hero_sub), light = true).apply { setPadding(0, dp(10), 0, 0) })
-    button?.let { (text, act) ->
-        card.addView(TextView(this).apply {
-            this.text = text
-            textSize = 14.5f
-            typeface = bodyFont(bold = true)
-            gravity = Gravity.CENTER
-            setTextColor(col(R.color.on_accent))
-            background = pressable(rounded(col(R.color.accent), 99))
-            setPadding(dp(22), 0, dp(22), 0)
-            setOnClickListener { act() }
-        }, lp(WRAP, dp(46)).apply { topMargin = dp(18) })
+    val offBtn: (() -> Unit)? = if (paired() && on() && !pairing) { { setOn(false) } } else null
+    if (button != null || offBtn != null) {
+        card.addView(LinearLayout(this).apply {
+            button?.let { (text, act) ->
+                addView(TextView(context).apply {
+                    this.text = text
+                    textSize = 14.5f
+                    typeface = bodyFont(bold = true)
+                    gravity = Gravity.CENTER
+                    setTextColor(col(R.color.on_accent))
+                    background = pressable(rounded(col(R.color.accent), 99))
+                    setPadding(dp(22), 0, dp(22), 0)
+                    setOnClickListener { act() }
+                }, lp(WRAP, dp(46)))
+            }
+            offBtn?.let { act ->
+                addView(TextView(context).apply {
+                    text = "Turn bridge off"
+                    textSize = 14f
+                    typeface = bodyFont(bold = true)
+                    gravity = Gravity.CENTER
+                    setTextColor(col(R.color.hero_ink))
+                    background = pressable(rounded(0x16FFFFFF, 99, strokeColor = col(R.color.hero_line)))
+                    setPadding(dp(20), 0, dp(20), 0)
+                    setOnClickListener { act() }
+                }, lp(WRAP, dp(46)).apply { if (button != null) marginStart = dp(10) })
+            }
+        }, lp(WRAP, WRAP).apply { topMargin = dp(18) })
     }
     return card
 }

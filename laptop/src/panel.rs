@@ -19,7 +19,14 @@ pub fn routes() -> Router {
         .route("/app", get(|| async { Html(include_str!("panel.html")) }))
         .route("/api/state", get(state))
         .route("/api/app-qr", get(app_qr))
-        .route("/api/pause", post(|on: String| async move { set_pause(on == "1") }))
+        .route("/api/bridge", post(|on: String| async move { set_bridge(on == "1") }))
+        .route("/api/wifidirect", post(|on: String| async move {
+            match tokio::task::spawn_blocking(move || crate::wifidirect::set_manual(on == "1")).await {
+                Ok(Ok(())) => StatusCode::NO_CONTENT.into_response(),
+                Ok(Err(e)) => (StatusCode::SERVICE_UNAVAILABLE, e).into_response(),
+                Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+            }
+        }))
         .route("/api/autostart", post(autostart))
         .route("/api/tailscale", post(|on: String| async move {
             match tokio::task::spawn_blocking(move || crate::tailscale::set_managed(on == "1")).await {
@@ -55,21 +62,24 @@ async fn state() -> Json<serde_json::Value> {
     Json(json!({
         "laptop": laptop,
         "connected": crate::tray::status(), // "<phone> connected over <link>"
-        "paused": *crate::paused().borrow(),
+        "on": !*crate::paused().borrow(),
         "sharing": crate::screen::sharing(),
         "autostart": crate::autostart(),
         "tailscale": { "installed": crate::tailscale::installed(), "onDemand": crate::tailscale::managed(), "running": tokio::task::spawn_blocking(crate::tailscale::running).await.unwrap_or(false) },
         "wifiDirect": crate::wifidirect::creds().map(|c| c.ssid).unwrap_or_default(),
+        "wifiDirectOn": crate::wifidirect::is_active(),
+        "wifiDirectManual": crate::wifidirect::is_manual(),
         "phones": phones,
         "roots": roots,
         "version": env!("CARGO_PKG_VERSION"),
     }))
 }
 
-fn set_pause(on: bool) -> StatusCode {
-    crate::paused().send_replace(on);
+fn set_bridge(on: bool) -> StatusCode {
+    crate::paused().send_replace(!on);
     crate::tailscale::apply();
-    crate::log(if on { "paused from the window" } else { "resumed from the window" });
+    crate::wifidirect::sync_pause();
+    crate::log(if on { "turned on from the window" } else { "turned off from the window" });
     crate::tray::refresh();
     StatusCode::NO_CONTENT
 }

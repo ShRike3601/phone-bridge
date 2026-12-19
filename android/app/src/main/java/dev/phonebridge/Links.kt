@@ -92,7 +92,7 @@ object Links {
     fun lostMessage(mode: String, ssid: String? = null) = when (mode) {
         "usb" -> "USB cable link lost: waiting for it.\nPlug in the cable (USB debugging on), or change the link in Settings."
         "wifi" -> "Wi-Fi link lost: waiting for your PC on Wi-Fi."
-        "wifidirect" -> "Could not connect to Wi-Fi Direct${ssid?.let { " ($it)" } ?: ""}.\nMake sure Wi-Fi is on, Tailscale VPN is off, and if you removed a phone on your PC, re-pair once (PC network name rotates when a phone is removed)."
+        "wifidirect" -> "Could not connect to Wi-Fi Direct${ssid?.let { " ($it)" } ?: ""}.\nMake sure Wi-Fi is on and Tailscale is off. If your phone couldn't tell your PC automatically, switch Wi-Fi Direct on in your PC app's Settings."
         "internet" -> "Internet link lost: waiting for your PC.\nIs Tailscale on, on both the phone and the PC?"
         else -> "PC not reachable on any link."
     }

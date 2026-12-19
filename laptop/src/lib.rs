@@ -139,8 +139,8 @@ fn startup_task() -> windows::core::Result<windows::ApplicationModel::StartupTas
     windows::ApplicationModel::StartupTask::GetAsync(&windows::core::HSTRING::from("PhoneBridge"))?.join()
 }
 
-/// Tray "Pause Phone Bridge Link": while true, phones get 503 (not 401, which tells them to pair again)
-/// and open `/events` streams end, so nothing reaches the laptop until Resume.
+/// While true (Bridge turned off), phones get 503 (not 401, which tells them to pair again)
+/// and open `/events` streams end, so nothing reaches this PC until turned back on.
 pub fn paused() -> &'static tokio::sync::watch::Sender<bool> {
     static P: std::sync::OnceLock<tokio::sync::watch::Sender<bool>> = std::sync::OnceLock::new();
     P.get_or_init(|| tokio::sync::watch::channel(false).0)
@@ -167,14 +167,23 @@ pub fn new_pairing() -> Result<(String, String), String> {
     // The group address only answers once the phone has joined the group: that comes via `w`/`k` instead.
     let group = wifidirect::group_ipv4();
     let hosts: Vec<String> = local_ipv4s()?.into_iter().filter(|h| Some(h) != group.as_ref()).collect();
-    let link = pair_link(&hosts, cfg.port, &fingerprint(&id.cert), &token, &wifidirect::creds()?);
+    let link = pair_link_with_bssid(&hosts, cfg.port, &fingerprint(&id.cert), &token, &wifidirect::creds()?, wifidirect::bssid().as_deref());
     let svg = qrcode::QrCode::new(&link).map_err(|e| e.to_string())?.render::<qrcode::render::svg::Color>().min_dimensions(320, 320).build();
     Ok((link, svg))
 }
 
 /// SSID and passphrase are letters, digits and `-` only (see `wifidirect::creds`): no URL escaping needed.
 pub fn pair_link(hosts: &[String], port: u16, fp: &str, token: &str, wd: &wifidirect::Creds) -> String {
-    format!("phonebridge://pair?h={}&p={port}&f={fp}&t={token}&w={}&k={}", hosts.join(","), wd.ssid, wd.pass)
+    pair_link_with_bssid(hosts, port, fp, token, wd, None)
+}
+
+fn pair_link_with_bssid(hosts: &[String], port: u16, fp: &str, token: &str, wd: &wifidirect::Creds, bssid: Option<&str>) -> String {
+    let mut link = format!("phonebridge://pair?h={}&p={port}&f={fp}&t={token}&w={}&k={}", hosts.join(","), wd.ssid, wd.pass);
+    if let Some(b) = bssid {
+        link.push_str("&b=");
+        link.push_str(b);
+    }
+    link
 }
 
 pub const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
@@ -454,6 +463,8 @@ pub async fn serve() -> Result<(), String> {
         // The phone learns new addresses here (e.g. Tailscale installed after pairing) so it can reach us from anywhere.
         .route("/addrs", get(|| async { local_ipv4s().map(Json).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR) }))
         .route("/wifidirect", get(wd_creds))
+        .route("/wifidirect/start", post(wd_start))
+        .route("/wifidirect/stop", post(wd_stop))
         .route("/list", get(list))
         .route("/file", get(file))
         .route("/thumb", get(thumb))
@@ -504,7 +515,20 @@ async fn auth(mut req: Request, next: Next) -> Result<Response, StatusCode> {
 
 async fn wd_creds() -> Result<Json<serde_json::Value>, StatusCode> {
     let c = wifidirect::creds().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    Ok(Json(serde_json::json!({ "ssid": c.ssid, "pass": c.pass })))
+    Ok(Json(serde_json::json!({ "ssid": c.ssid, "pass": c.pass, "bssid": wifidirect::bssid() })))
+}
+
+async fn wd_start() -> Response {
+    match tokio::task::spawn_blocking(wifidirect::request_on).await {
+        Ok(Ok((c, bssid))) => Json(serde_json::json!({ "ssid": c.ssid, "pass": c.pass, "bssid": bssid })).into_response(),
+        Ok(Err(e)) => (StatusCode::SERVICE_UNAVAILABLE, e).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+async fn wd_stop() -> StatusCode {
+    wifidirect::request_off();
+    StatusCode::NO_CONTENT
 }
 
 #[derive(Deserialize)]

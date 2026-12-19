@@ -34,6 +34,14 @@ class LinkService : Service() {
             prefs.edit().putBoolean("on", false).apply()
             lastConnected = false; lastText = "Looking for your PC…"
             if (ScreenService.active) startService(Intent(this, ScreenService::class.java).setAction("stop"))
+            if (prefs.getBoolean("wd_req", false)) {
+                Thread {
+                    val api = Api(prefs.getString("fp", "") ?: "", Vault.get(prefs), prefs.getInt("port", 0))
+                    Links.candidates(prefs).firstOrNull {
+                        runCatching { api.conn(it, "/wifidirect/stop", "POST", "", timeout = 1500).disconnect() }.isSuccess
+                    }?.let { prefs.edit().putBoolean("wd_req", false).apply() }
+                }.start()
+            }
             stopSelf()
             nm().notify(OFF_ID, offNotice())
             return START_NOT_STICKY
@@ -86,6 +94,7 @@ class LinkService : Service() {
                 say(when {
                     away != null -> away
                     Links.mode(prefs) != "wifidirect" -> "PC not reachable · trying again"
+                    !WifiDirect.isWifiEnabled(this) -> "Wi-Fi is off · turn Wi-Fi on to use Wi-Fi Direct"
                     vpn -> "Tailscale is on: it blocks Wi-Fi Direct · turn Tailscale off, or use Automatic"
                     else -> "Looking for Wi-Fi Direct (${WifiDirect.ssid(prefs) ?: "not paired"})"
                 }, false)
@@ -99,7 +108,10 @@ class LinkService : Service() {
             runCatching { Links.learn(prefs, org.json.JSONArray(api.get(host, "/addrs")).let { a -> List(a.length()) { a.getString(it) } }) }
             runCatching {
                 val wd = org.json.JSONObject(api.get(host, "/wifidirect"))
-                WifiDirect.save(prefs, wd.optString("ssid"), wd.optString("pass"))
+                WifiDirect.save(prefs, wd.optString("ssid"), wd.optString("pass"), wd.optString("bssid").ifBlank { null })
+            }
+            if (host != WifiDirect.host && Links.mode(prefs) != "wifidirect" && prefs.getBoolean("wd_req", false)) {
+                runCatching { api.post(host, "/wifidirect/stop", ""); prefs.edit().putBoolean("wd_req", false).apply() }
             }
             try { listen(api, host) } catch (e: Exception) { android.util.Log.w("pb", "link dropped: $e") } // look again
         }

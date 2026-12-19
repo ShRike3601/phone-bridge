@@ -317,12 +317,62 @@ class MainActivity : Activity() {
         val modes = Links.MODES
         AlertDialog.Builder(this).setTitle("How to reach the PC")
             .setSingleChoiceItems(modes.map { Links.label(it) }.toTypedArray(), modes.indexOf(Links.mode(prefs))) { d, i ->
+                val picked = modes[i]
+                d.dismiss()
+                if (picked == "wifidirect") {
+                    switchToWifiDirect()
+                } else {
+                    val wasWd = Links.mode(prefs) == "wifidirect" || prefs.getBoolean("wd_req", false)
+                    val prevHost = host
+                    WifiDirect.resetCooldown()
+                    host = null
+                    prefs.edit().putString("link", picked).apply()
+                    refresh()
+                    if (wasWd) stopPcWifiDirect(prevHost)
+                }
+            }.show()
+    }
+
+    internal fun openWifiPanel() {
+        startActivity(Intent(android.provider.Settings.Panel.ACTION_WIFI))
+    }
+
+    private fun switchToWifiDirect() {
+        toast("Turning Wi-Fi Direct on…")
+        val cur = host
+        io.execute {
+            val api = api()
+            val reach = listOfNotNull(cur).plus(Links.candidates(prefs).filter { it != WifiDirect.host }).distinct()
+            for (h in reach) {
+                val ok = runCatching {
+                    val resp = api.conn(h, "/wifidirect/start", "POST", "", timeout = 3000, read = 15_000).inputStream.bufferedReader().use { it.readText() }
+                    val wd = JSONObject(resp)
+                    WifiDirect.save(prefs, wd.optString("ssid"), wd.optString("pass"), wd.optString("bssid").ifBlank { null })
+                    prefs.edit().putBoolean("wd_req", true).apply()
+                }.isSuccess
+                if (ok) break
+            }
+            runOnUiThread {
                 WifiDirect.resetCooldown()
                 host = null
-                prefs.edit().putString("link", modes[i]).apply()
-                d.dismiss()
+                prefs.edit().putString("link", "wifidirect").apply()
+                if (!WifiDirect.isWifiEnabled(this)) openWifiPanel()
                 refresh()
-            }.show()
+            }
+        }
+    }
+
+    private fun stopPcWifiDirect(knownHost: String?) {
+        io.execute {
+            val api = api()
+            val reach = listOfNotNull(knownHost).plus(Links.candidates(prefs)).distinct()
+            for (h in reach) {
+                if (runCatching { api.conn(h, "/wifidirect/stop", "POST", "", timeout = 2500).disconnect() }.isSuccess) {
+                    prefs.edit().putBoolean("wd_req", false).apply()
+                    break
+                }
+            }
+        }
     }
 
     internal fun sendClip() {
@@ -376,12 +426,15 @@ class MainActivity : Activity() {
     internal fun setOn(v: Boolean) {
         prefs.edit().putBoolean("on", v).apply()
         if (!v) {
+            val prevHost = host
+            val hadWd = Links.mode(prefs) == "wifidirect" || prefs.getBoolean("wd_req", false)
             LinkService.stop(this)
             if (ScreenService.active) startService(Intent(this, ScreenService::class.java).setAction("stop"))
             host = null
             stack.clear(); names.clear()
             show(emptyList())
             status.text = ""
+            if (hadWd) stopPcWifiDirect(prevHost)
         }
         refresh()
     }
@@ -544,6 +597,9 @@ class MainActivity : Activity() {
         val api = api()
         val mode = Links.mode(prefs)
         val vpn = WifiDirect.vpnOn(this)
+        if (mode == "wifidirect" && !WifiDirect.isWifiEnabled(this)) {
+            throw IOException("WIFI_OFF")
+        }
         if (mode == "wifidirect" && vpn) {
             throw IOException("Tailscale is on: it blocks Wi-Fi Direct.\nTurn Tailscale off, or switch Link to Automatic.")
         }

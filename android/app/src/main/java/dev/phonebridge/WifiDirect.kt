@@ -35,21 +35,26 @@ object WifiDirect {
 
     fun configured(p: SharedPreferences) = p.contains("wd_ssid")
     fun ssid(p: SharedPreferences): String? = p.getString("wd_ssid", null)
+    fun bssid(p: SharedPreferences): String? = p.getString("wd_bssid", null)?.takeIf { it.length == 17 }
+    fun isWifiEnabled(c: Context) = c.getSystemService(android.net.wifi.WifiManager::class.java)?.isWifiEnabled == true
 
     /** WPA2 limits: SSID 1–32 bytes, passphrase 8–63 printable ASCII characters. */
     fun valid(ssid: String?, pass: String?) =
         ssid != null && pass != null && ssid.toByteArray().size in 1..32 && pass.length in 8..63 && pass.all { it in ' '..'~' }
 
-    /** From the pairing link's `w` (SSID) and `k` (passphrase). A laptop without them clears the old ones. */
+    /** From the pairing link's `w` (SSID), `k` (passphrase), and optional `b` (BSSID). */
     fun fromPairing(p: SharedPreferences, u: Uri) {
-        if (!save(p, u.getQueryParameter("w"), u.getQueryParameter("k"))) {
-            p.edit().remove("wd_ssid").remove("wd_pass_enc").apply()
+        if (!save(p, u.getQueryParameter("w"), u.getQueryParameter("k"), u.getQueryParameter("b"))) {
+            p.edit().remove("wd_ssid").remove("wd_pass_enc").remove("wd_bssid").apply()
         }
     }
 
-    fun save(p: SharedPreferences, ssid: String?, pass: String?): Boolean {
+    fun save(p: SharedPreferences, ssid: String?, pass: String?, bssid: String? = null): Boolean {
         if (!valid(ssid, pass)) return false
-        p.edit().putString("wd_ssid", ssid).apply()
+        val ed = p.edit().putString("wd_ssid", ssid)
+        val mac = bssid?.trim()?.lowercase()?.takeIf { it.matches(Regex("[0-9a-f]{2}(:[0-9a-f]{2}){5}")) }
+        if (mac != null) ed.putString("wd_bssid", mac)
+        ed.apply()
         Vault.putSecret(p, "wd_pass", pass!!)
         return true
     }
@@ -61,13 +66,15 @@ object WifiDirect {
      */
     fun join(c: Context, p: SharedPreferences, waitMs: Long = 30_000): Network? {
         network?.let { return it }
-        if (!configured(p)) return null
+        if (!configured(p) || !isWifiEnabled(c)) return null
         val cbRef: ConnectivityManager.NetworkCallback
         synchronized(this) {
             if (callback == null) {
                 if (System.currentTimeMillis() - failedAt < RETRY_MS) return null
                 val pass = Vault.getSecret(p, "wd_pass") ?: return null
-                val spec = WifiNetworkSpecifier.Builder().setSsid(p.getString("wd_ssid", "")!!).setWpa2Passphrase(pass).build()
+                val sb = WifiNetworkSpecifier.Builder().setSsid(p.getString("wd_ssid", "")!!).setWpa2Passphrase(pass)
+                bssid(p)?.let { mac -> runCatching { sb.setBssid(android.net.MacAddress.fromString(mac)) } }
+                val spec = sb.build()
                 val req = NetworkRequest.Builder()
                     .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
                     .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) // the group has no internet: that's fine
