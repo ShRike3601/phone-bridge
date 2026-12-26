@@ -99,11 +99,11 @@ object PhoneShare {
         return JSONArray(items).toString()
     }
 
-    fun uploadFile(c: Context, api: Api, host: String, reqId: String, treeStr: String, docId: String, name: String) {
+    fun uploadFile(c: Context, api: Api, host: String, reqId: String, treeStr: String, docId: String, name: String, endpoint: String = "/pfs/file") {
         if (listTrees(c).none { it.first == treeStr }) throw SecurityException("Folder is not shared")
         val treeUri = Uri.parse(treeStr)
         val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
-        val conn = api.upload(host, "/pfs/file?id=" + enc(reqId) + "&name=" + enc(name))
+        val conn = api.upload(host, "$endpoint?id=" + enc(reqId) + "&name=" + enc(name))
         conn.setRequestProperty("Content-Type", "application/octet-stream")
         try {
             val ins = c.contentResolver.openInputStream(docUri) ?: throw IOException("Could not open file")
@@ -132,7 +132,13 @@ object PhoneShare {
                         val tree = parts.getOrNull(2) ?: throw IOException("Missing folder")
                         val doc = parts.getOrNull(3) ?: throw IOException("Missing file")
                         val name = parts.getOrNull(4) ?: "file"
-                        uploadFile(c, api, host, reqId, tree, doc, name)
+                        uploadFile(c, api, host, reqId, tree, doc, name, "/pfs/file")
+                    }
+                    "raw" -> {
+                        val tree = parts.getOrNull(2) ?: throw IOException("Missing folder")
+                        val doc = parts.getOrNull(3) ?: throw IOException("Missing file")
+                        val name = parts.getOrNull(4) ?: "file"
+                        uploadFile(c, api, host, reqId, tree, doc, name, "/pfs/raw")
                     }
                 }
             }.onFailure { e ->

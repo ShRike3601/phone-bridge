@@ -29,7 +29,7 @@ use windows::{
         UI::{
             Controls::MARGINS,
             HiDpi::{
-                GetDpiForSystem, GetDpiForWindow, SetProcessDpiAwarenessContext,
+                GetDpiForSystem, SetProcessDpiAwarenessContext,
                 DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
             },
             Input::KeyboardAndMouse::ReleaseCapture,
@@ -103,8 +103,8 @@ fn run(initial_url: String) -> Result<(), String> {
         let _ = SystemParametersInfoW(SPI_GETWORKAREA, 0, Some(&mut wa as *mut _ as _), Default::default());
         let wa_w = wa.right - wa.left;
         let wa_h = wa.bottom - wa.top;
-        let w = (1060 * dpi / 96).min(wa_w * 92 / 100);
-        let h = (580 * dpi / 96).min(wa_h * 90 / 100);
+        let w = (1120 * dpi / 96).min(wa_w * 92 / 100);
+        let h = (700 * dpi / 96).min(wa_h * 90 / 100);
         let x = wa.left + ((wa_w - w) / 2).max(0);
         let y = wa.top + ((wa_h - h) / 2).max(0);
 
@@ -269,47 +269,6 @@ unsafe fn handle_cmd(hwnd: HWND, cmd: &str) {
         "close" => {
             let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
         }
-        s if s.starts_with("fit:") => {
-            if !IsZoomed(hwnd).as_bool() {
-                let rest = &s[4..];
-                let (want_w_css, want_h_css) = match rest.split_once(':') {
-                    Some((ws, hs)) => (ws.parse::<f64>().ok(), hs.parse::<f64>().ok()),
-                    None => (None, rest.parse::<f64>().ok()),
-                };
-                if let Some(css_h) = want_h_css {
-                    let dpi = GetDpiForWindow(hwnd).max(96) as i32;
-                    let mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-                    let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
-                    let (wa_l, wa_t, wa_r, wa_b) = if GetMonitorInfoW(mon, &mut mi).as_bool() {
-                        (mi.rcWork.left, mi.rcWork.top, mi.rcWork.right, mi.rcWork.bottom)
-                    } else {
-                        (0, 0, 1920, 1080)
-                    };
-                    let wa_w = wa_r - wa_l;
-                    let wa_h = wa_b - wa_t;
-                    let mut rc = RECT::default();
-                    if GetWindowRect(hwnd, &mut rc).is_ok() {
-                        let cur_w = rc.right - rc.left;
-                        let cur_h = rc.bottom - rc.top;
-                        let want_w = want_w_css
-                            .map(|cw| ((cw.ceil() as i32) * dpi / 96).clamp(660 * dpi / 96, wa_w * 92 / 100))
-                            .unwrap_or(cur_w);
-                        let want_h = ((css_h.ceil() as i32) * dpi / 96).clamp(420 * dpi / 96, wa_h * 88 / 100);
-                        if (cur_w - want_w).abs() > 14 || (cur_h - want_h).abs() > 14 {
-                            // Keep center stable horizontally when width changes between pages.
-                            let cx = (rc.left + rc.right) / 2;
-                            let new_x = (cx - want_w / 2).clamp(wa_l, (wa_r - want_w).max(wa_l));
-                            let new_y = if rc.top + want_h > wa_b {
-                                (wa_b - want_h).max(wa_t)
-                            } else {
-                                rc.top
-                            };
-                            let _ = SetWindowPos(hwnd, None, new_x, new_y, want_w, want_h, SWP_NOZORDER | SWP_NOACTIVATE);
-                        }
-                    }
-                }
-            }
-        }
         s if s.starts_with("ht:") => {
             if let Ok(ht) = s[3..].parse::<usize>() {
                 if matches!(ht, 10..=17) {
@@ -339,7 +298,7 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
         WM_GETMINMAXINFO => {
             let mm = &mut *(l.0 as *mut MINMAXINFO);
             let dpi = GetDpiForSystem().max(96) as i32;
-            mm.ptMinTrackSize = POINT { x: 660 * dpi / 96, y: 420 * dpi / 96 };
+            mm.ptMinTrackSize = POINT { x: 760 * dpi / 96, y: 500 * dpi / 96 };
             LRESULT(0)
         }
         WM_SIZE => {

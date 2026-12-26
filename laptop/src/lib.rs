@@ -571,6 +571,7 @@ pub async fn serve() -> Result<(), String> {
     std::thread::spawn(tray::run);
     std::thread::spawn(tailscale::watch);
     std::thread::spawn(|| { refresh_firewall_cache(); });
+    pfs::clear_preview_cache();
 
     let app = Router::new()
         .route("/roots", get(roots))
@@ -590,6 +591,7 @@ pub async fn serve() -> Result<(), String> {
         .route("/pfs/reply", post(pfs::reply))
         .route("/pfs/error", post(pfs::error))
         .route("/pfs/file", post(pfs::file_reply))
+        .route("/pfs/raw", post(pfs::raw_reply))
         .route("/events", get(outbox::events))
         .route("/outbox", get(outbox::take))
         .route("/outbox/done", post(outbox::done))

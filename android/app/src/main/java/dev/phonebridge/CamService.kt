@@ -44,7 +44,15 @@ class CamService : Service() {
 
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
         when (i?.action) {
-            "stop" -> { stopSelf(); return START_NOT_STICKY }
+            "stop" -> {
+                running = false
+                notifyState(false)
+                Thread { runCatching { conn?.disconnect() } }.start()
+                closeCamera()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+                return START_NOT_STICKY
+            }
             "flip" -> { useFront = !useFront; torchOn = false; reopenCamera(); updateNotice(); return START_STICKY }
             "torch" -> {
                 if (!useFront) {
@@ -57,9 +65,9 @@ class CamService : Service() {
             }
         }
         if (checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            stopSelf(); return START_NOT_STICKY
+            notifyState(false); stopSelf(); return START_NOT_STICKY
         }
-        active = true
+        notifyState(true)
         startForeground(ID, notice(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
         if (!running) {
             running = true
@@ -171,11 +179,11 @@ class CamService : Service() {
 
     override fun onDestroy() {
         running = false
-        active = false
+        notifyState(false)
         closeCamera()
         runCatching { camThread?.quitSafely() }
         runCatching { outStream?.close() }
-        runCatching { conn?.disconnect() }
+        Thread { runCatching { conn?.disconnect() } }.start()
         stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
@@ -205,8 +213,18 @@ class CamService : Service() {
     companion object {
         private const val ID = 6
         @Volatile var active = false
+        @Volatile var onStateChanged: (() -> Unit)? = null
+        private fun notifyState(v: Boolean) {
+            if (active != v) {
+                active = v
+                Handler(android.os.Looper.getMainLooper()).post { onStateChanged?.invoke() }
+            }
+        }
         fun start(c: Context) = c.startForegroundService(Intent(c, CamService::class.java))
-        fun stop(c: Context) = c.startService(Intent(c, CamService::class.java).setAction("stop"))
+        fun stop(c: Context) {
+            notifyState(false)
+            runCatching { c.stopService(Intent(c, CamService::class.java)) }
+        }
         fun command(c: Context, action: String) = c.startService(Intent(c, CamService::class.java).setAction(action))
     }
 }

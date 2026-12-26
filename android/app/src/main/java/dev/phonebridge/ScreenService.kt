@@ -40,6 +40,13 @@ import kotlin.math.min
 class ScreenService : Service() {
     companion object {
         @Volatile var active = false
+        @Volatile var onStateChanged: (() -> Unit)? = null
+        internal fun notifyState(v: Boolean) {
+            if (active != v) {
+                active = v
+                Handler(Looper.getMainLooper()).post { onStateChanged?.invoke() }
+            }
+        }
     }
 
     /**
@@ -84,7 +91,7 @@ class ScreenService : Service() {
         val api = Api(i.getStringExtra("fp")!!, i.getStringExtra("token"), i.getIntExtra("port", 0))
         val first = i.getStringExtra("host")!!
         running = true
-        active = true
+        notifyState(true)
         Thread {
             try { run(api, proj, first) } catch (e: Exception) { /* share stopped */ }
             Handler(Looper.getMainLooper()).post { stopSelf() }
@@ -284,7 +291,7 @@ class ScreenService : Service() {
     override fun onDestroy() {
         running = false
         rotation?.let { getSystemService(DisplayManager::class.java).unregisterDisplayListener(it) }
-        active = false
+        notifyState(false)
         display?.release()
         reader?.close()
         projection?.stop()

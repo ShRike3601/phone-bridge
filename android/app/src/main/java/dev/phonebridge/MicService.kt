@@ -27,11 +27,18 @@ class MicService : Service() {
     override fun onBind(i: Intent?): IBinder? = null
 
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
-        if (i?.action == "stop") { stopSelf(); return START_NOT_STICKY }
-        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            stopSelf(); return START_NOT_STICKY
+        if (i?.action == "stop") {
+            running = false
+            notifyState(false)
+            Thread { runCatching { conn?.disconnect() } }.start()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
         }
-        active = true
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            notifyState(false); stopSelf(); return START_NOT_STICKY
+        }
+        notifyState(true)
         startForeground(ID, notice(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         if (!running) {
             running = true
@@ -85,9 +92,9 @@ class MicService : Service() {
 
     override fun onDestroy() {
         running = false
-        active = false
+        notifyState(false)
         runCatching { recorder?.stop() }
-        runCatching { conn?.disconnect() }
+        Thread { runCatching { conn?.disconnect() } }.start()
         stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
@@ -109,7 +116,17 @@ class MicService : Service() {
     companion object {
         private const val ID = 7
         @Volatile var active = false
+        @Volatile var onStateChanged: (() -> Unit)? = null
+        private fun notifyState(v: Boolean) {
+            if (active != v) {
+                active = v
+                android.os.Handler(android.os.Looper.getMainLooper()).post { onStateChanged?.invoke() }
+            }
+        }
         fun start(c: Context) = c.startForegroundService(Intent(c, MicService::class.java))
-        fun stop(c: Context) = c.startService(Intent(c, MicService::class.java).setAction("stop"))
+        fun stop(c: Context) {
+            notifyState(false)
+            runCatching { c.stopService(Intent(c, MicService::class.java)) }
+        }
     }
 }

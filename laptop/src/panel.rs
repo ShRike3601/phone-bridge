@@ -42,6 +42,12 @@ pub fn routes() -> Router {
         .route("/api/phone/roots", get(crate::pfs::api_roots))
         .route("/api/phone/list", post(crate::pfs::api_list))
         .route("/api/phone/get", post(crate::pfs::api_get))
+        .route("/api/phone/preview", post(crate::pfs::api_preview))
+        .route("/api/phone/preview-file/:token", get(crate::pfs::api_preview_file))
+        .route("/api/phone/open", post(crate::pfs::api_open_cached))
+        .route("/api/open-dir", post(open_dir))
+        .route("/api/open-url", post(open_helper_url))
+        .route("/api/obs/launch", post(obs_launch))
         .route("/api/cam/control", post(|cmd: String| async move { crate::cam::control(cmd.trim()) }))
         .route("/api/cam/open", post(|| async {
             match crate::cam::obs_url() {
@@ -94,6 +100,7 @@ pub fn routes() -> Router {
         .route("/api/view", post(|| async { crate::open_viewer().map(|_| StatusCode::NO_CONTENT).map_err(|_| StatusCode::NOT_FOUND) }))
         .route("/api/quit", post(|| async {
             crate::log("quit from the window");
+            crate::pfs::clear_preview_cache();
             crate::tailscale::stop_now();
             std::process::exit(0);
             #[allow(unreachable_code)]
@@ -157,6 +164,7 @@ async fn state() -> Json<serde_json::Value> {
             "front": crate::cam::is_front(),
             "torch": crate::cam::is_torch(),
             "obsUrl": crate::cam::obs_url(),
+            "obsInstalled": obs_exe().is_some(),
         },
         "mic": {
             "active": crate::mic::active(),
@@ -274,6 +282,56 @@ async fn remove_folder(path: String) -> StatusCode {
     c.roots.retain(|r| r.as_os_str() != path.as_str());
     c.read_only.retain(|r| r.as_os_str() != path.as_str());
     if c.save().is_ok() { StatusCode::NO_CONTENT } else { StatusCode::INTERNAL_SERVER_ERROR }
+}
+
+fn obs_exe() -> Option<std::path::PathBuf> {
+    [
+        r"C:\Program Files\obs-studio\bin\64bit\obs64.exe",
+        r"C:\Program Files (x86)\obs-studio\bin\64bit\obs64.exe",
+    ]
+    .iter()
+    .map(std::path::PathBuf::from)
+    .find(|p| p.is_file())
+}
+
+async fn obs_launch() -> StatusCode {
+    let Some(exe) = obs_exe() else { return StatusCode::NOT_FOUND };
+    let mut cmd = std::process::Command::new(&exe);
+    if let Some(dir) = exe.parent() {
+        cmd.current_dir(dir);
+    }
+    if cmd.spawn().is_ok() { StatusCode::NO_CONTENT } else { StatusCode::INTERNAL_SERVER_ERROR }
+}
+
+async fn open_dir(which: String) -> StatusCode {
+    let target = match which.trim() {
+        "downloads" => {
+            let d = crate::inbox();
+            let _ = std::fs::create_dir_all(&d);
+            d
+        }
+        "data" => crate::state_dir(),
+        _ => return StatusCode::BAD_REQUEST,
+    };
+    if std::process::Command::new("explorer.exe").arg(target).spawn().is_ok() {
+        StatusCode::NO_CONTENT
+    } else {
+        StatusCode::INTERNAL_SERVER_ERROR
+    }
+}
+
+async fn open_helper_url(which: String) -> StatusCode {
+    let url = match which.trim() {
+        "obs" => "https://obsproject.com/download",
+        "vbcable" => "https://vb-audio.com/Cable/",
+        _ => return StatusCode::BAD_REQUEST,
+    };
+    use std::os::windows::process::CommandExt;
+    if std::process::Command::new("rundll32.exe").args(["url.dll,FileProtocolHandler", url]).creation_flags(0x0800_0000).spawn().is_ok() {
+        StatusCode::NO_CONTENT
+    } else {
+        StatusCode::INTERNAL_SERVER_ERROR
+    }
 }
 
 async fn firewall_check() -> Json<serde_json::Value> {

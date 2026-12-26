@@ -180,12 +180,19 @@ class MainActivity : Activity() {
         super.onStop()
         leftAt = System.currentTimeMillis()
         ui.removeCallbacks(watch)
+        CamService.onStateChanged = null
+        MicService.onStateChanged = null
+        ScreenService.onStateChanged = null
     }
 
     override fun onStart() {
         super.onStart()
         ui.removeCallbacks(watch)
         ui.postDelayed(watch, Links.CHECK_MS)
+        val sync: () -> Unit = { redrawHome() }
+        CamService.onStateChanged = sync
+        MicService.onStateChanged = sync
+        ScreenService.onStateChanged = sync
     }
 
     /** With the lock on, the app hides its content until fingerprint/face/PIN succeeds; re-locks after a minute away. */
