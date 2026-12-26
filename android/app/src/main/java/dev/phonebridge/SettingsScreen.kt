@@ -31,6 +31,29 @@ fun MainActivity.settingsView(): View {
         section("Privacy",
             row("Fingerprint lock", "Unlock needed after a minute away", end = switch(prefs.getBoolean("lock", false))) { toggleLock() },
         )
+        section("This phone",
+            row("Phone name", DeviceStatus.localLabel(this), end = icon(R.drawable.ic_chevron, col(R.color.sub))) {
+                val act = this
+                val input = android.widget.EditText(act).apply {
+                    hint = DeviceStatus.friendlyName(act)
+                    setText(prefs.getString("phone_nick", "") ?: "")
+                    setSingleLine()
+                }
+                AlertDialog.Builder(act)
+                    .setTitle("Phone display name")
+                    .setMessage("Shown on your PC’s home screen when connected. Leave blank to use ${DeviceStatus.friendlyName(act)}.")
+                    .setView(input)
+                    .setPositiveButton("Save") { _, _ ->
+                        val v = input.text.toString().trim().take(40)
+                        if (v.isEmpty()) prefs.edit().remove("phone_nick").apply()
+                        else prefs.edit().putString("phone_nick", v).apply()
+                        connect()
+                        go("settings")
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            },
+        )
         section("PC",
             row(prefs.getString("laptop", null) ?: "Your PC", "Paired · its key is pinned on this phone") {},
             row("Forget this PC", "You will need to pair again", col(R.color.danger)) { forget() },

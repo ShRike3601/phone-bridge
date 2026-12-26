@@ -295,6 +295,7 @@ class MainActivity : Activity() {
                 // Older laptops have no /info (404): keep the saved name or "your laptop".
                 runCatching { JSONObject(api().get(h, "/info")).getString("name") }.getOrNull()
                     ?.takeIf { it.isNotBlank() }?.let { prefs.edit().putString("laptop", it).apply() }
+                DeviceStatus.push(this, api(), h)
             }
             runOnUiThread {
                 r.exceptionOrNull()?.let { e -> host = null; lastError = e.message ?: "$e" }
@@ -819,7 +820,8 @@ class MainActivity : Activity() {
         barNormal.visibility = if (on) View.GONE else View.VISIBLE
         barSelect.visibility = if (on) View.VISIBLE else View.GONE
         actions.visibility = if (on) View.VISIBLE else View.GONE
-        delBtn.visibility = if (stack.isNotEmpty()) View.VISIBLE else View.GONE // shared roots can't be deleted
+        val anyRo = pickedEntries().any { it.optBoolean("readOnly", false) }
+        delBtn.visibility = if (stack.isNotEmpty() && !anyRo) View.VISIBLE else View.GONE // shared roots and read-only folders can't be deleted
         selTitle.text = "${picked.size} selected"
         (grid.adapter as? BaseAdapter)?.notifyDataSetChanged()
     }
@@ -868,7 +870,8 @@ class MainActivity : Activity() {
         val t = e.optLong("modified")
         val date = if (t > 0) android.text.format.DateUtils.formatDateTime(this, t * 1000,
             android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_ABBREV_MONTH or android.text.format.DateUtils.FORMAT_SHOW_TIME) else ""
-        if (e.getBoolean("dir")) return date
+        val ro = if (e.optBoolean("readOnly", false) && stack.isEmpty()) "Read-only" else ""
+        if (e.getBoolean("dir")) return listOf(ro, date).filter { it.isNotEmpty() }.joinToString("  ·  ")
         val size = Formatter.formatShortFileSize(this, e.getLong("size"))
         return if (date.isEmpty()) size else "$date  ·  $size"
     }

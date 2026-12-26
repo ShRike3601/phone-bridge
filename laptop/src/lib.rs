@@ -33,6 +33,7 @@ mod notes;
 mod outbox;
 mod panel;
 pub mod tailscale;
+pub mod transfers;
 pub use outbox::{ring_phone, send_from_explorer};
 mod screen;
 pub use screen::VIEWER_PORT;
@@ -210,12 +211,8 @@ pub fn set_autostart(on: bool, exe: &Path) -> bool {
     }
 }
 
-/// Windows classes the Wi-Fi Direct group as an unidentified (Public) network, where the Private-only
-/// rule does not apply—and choosing "Private only" at Windows' first prompt leaves an explicit
-/// Public Block rule on `phone-bridge-daemon.exe` that overrides Allow rules. This opens only the
-/// Phone Bridge Link port on 192.168.137.0/24 and clears any Public Inbound Block rule for the daemon
-/// (Windows Firewall's default inbound block still keeps all other public networks closed).
-pub fn firewall_wifi_direct() -> bool {
+/// Checks whether the Wi-Fi Direct firewall Allow rule is present and no daemon Block rule exists.
+pub fn firewall_wifi_direct_ok() -> bool {
     use std::os::windows::process::CommandExt;
     const NAME: &str = "Phone Bridge Link (Wi-Fi Direct)";
     const LEGACY_NAME: &str = "Phone Bridge (Wi-Fi Direct)";
@@ -227,7 +224,31 @@ pub fn firewall_wifi_direct() -> bool {
         .creation_flags(0x0800_0000)
         .status()
         .is_ok_and(|s| s.success());
-    if has_allow && !has_block {
+    has_allow && !has_block
+}
+
+static FW_CACHE: std::sync::Mutex<Option<bool>> = std::sync::Mutex::new(None);
+
+pub fn cached_firewall_ok() -> Option<bool> {
+    *FW_CACHE.lock().unwrap()
+}
+
+pub fn refresh_firewall_cache() -> bool {
+    let ok = firewall_wifi_direct_ok();
+    *FW_CACHE.lock().unwrap() = Some(ok);
+    ok
+}
+
+/// Windows classes the Wi-Fi Direct group as an unidentified (Public) network, where the Private-only
+/// rule does not apply—and choosing "Private only" at Windows' first prompt leaves an explicit
+/// Public Block rule on `phone-bridge-daemon.exe` that overrides Allow rules. This opens only the
+/// Phone Bridge Link port on 192.168.137.0/24 and clears any Public Inbound Block rule for the daemon
+/// (Windows Firewall's default inbound block still keeps all other public networks closed).
+pub fn firewall_wifi_direct() -> bool {
+    use std::os::windows::process::CommandExt;
+    const NAME: &str = "Phone Bridge Link (Wi-Fi Direct)";
+    if firewall_wifi_direct_ok() {
+        *FW_CACHE.lock().unwrap() = Some(true);
         return true;
     }
     let Ok(port) = Config::load().map(|c| c.port) else { return false };
@@ -235,12 +256,15 @@ pub fn firewall_wifi_direct() -> bool {
         "netsh advfirewall firewall show rule name=\"{NAME}\" >$null 2>$null; if ($LASTEXITCODE -ne 0) {{ netsh advfirewall firewall add rule name=\"{NAME}\" dir=in action=allow protocol=TCP localport={port} localip=192.168.137.0/24 remoteip=192.168.137.0/24 profile=any | Out-Null }}; Get-NetFirewallApplicationFilter | Where-Object {{ $_.Program -like '*phone-bridge-daemon.exe' }} | Get-NetFirewallRule | Where-Object {{ $_.Action -eq 'Block' -and $_.Direction -eq 'Inbound' }} | Remove-NetFirewallRule"
     );
     let encoded = base64::engine::general_purpose::STANDARD.encode(script.encode_utf16().flat_map(|u| u.to_le_bytes()).collect::<Vec<u8>>());
-    std::process::Command::new("powershell")
+    let ok = std::process::Command::new("powershell")
         .args(["-NoProfile", "-Command"])
         .arg(format!("$p = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile','-EncodedCommand','{encoded}'; exit $p.ExitCode"))
         .creation_flags(0x0800_0000)
         .status()
-        .is_ok_and(|s| s.success())
+        .is_ok_and(|s| s.success());
+    let verified = if ok { firewall_wifi_direct_ok() } else { false };
+    *FW_CACHE.lock().unwrap() = Some(verified);
+    verified
 }
 
 fn reg(args: &[&str]) -> bool {
@@ -263,11 +287,18 @@ pub struct Config {
     pub port: u16,
     /// Only files under these folders are visible to the phone.
     pub roots: Vec<PathBuf>,
+    /// Subset of `roots` where the phone can view/download but cannot delete.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub read_only: Vec<PathBuf>,
 }
 
 impl Config {
     pub fn save(&self) -> std::io::Result<()> {
         fs::write(state_dir().join("config.json"), serde_json::to_string_pretty(self).unwrap())
+    }
+
+    pub fn is_read_only(&self, p: &Path) -> bool {
+        is_read_only_in(p, &self.read_only)
     }
 
     /// Creates config.json with defaults on first run; never overwrites a file the user edited.
@@ -284,12 +315,20 @@ impl Config {
                     .map(|n| home.join(n))
                     .filter(|p| p.is_dir())
                     .collect();
-                let c = Config { port: 47321, roots };
+                let c = Config { port: 47321, roots, read_only: Vec::new() };
                 fs::write(&p, serde_json::to_string_pretty(&c).unwrap()).map_err(|e| e.to_string())?;
                 Ok(c)
             }
         }
     }
+}
+
+fn is_read_only_in(p: &Path, read_only: &[PathBuf]) -> bool {
+    if read_only.is_empty() {
+        return false;
+    }
+    let Ok(c) = fs::canonicalize(p) else { return false };
+    read_only.iter().filter_map(|r| fs::canonicalize(r).ok()).any(|r| c.starts_with(&r))
 }
 
 // ---------- identity & tokens ----------
@@ -376,6 +415,15 @@ pub struct Device {
     /// Gets "Send to my phone" files (set with `phone-bridge send-to`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub send_to: bool,
+    /// Optional custom label chosen on the PC or phone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nickname: Option<String>,
+}
+
+impl Device {
+    pub fn display_name(&self) -> &str {
+        self.nickname.as_deref().map(str::trim).filter(|s| !s.is_empty()).unwrap_or(&self.name)
+    }
 }
 
 /// Token hash of the phone that gets "Send to my phone" files: the one picked with `send-to`,
@@ -388,13 +436,75 @@ fn pick_target(d: &[Device]) -> Option<String> {
     d.iter().find(|x| x.send_to).or_else(|| d.iter().min_by_key(|x| x.paired_at)).map(|x| x.token_hash.clone())
 }
 
+pub fn device_display_name(token_hash: &str) -> String {
+    load_devices()
+        .into_iter()
+        .find(|d| d.token_hash == token_hash)
+        .map(|d| d.display_name().to_string())
+        .unwrap_or_else(|| "Phone".into())
+}
+
 #[cfg(test)]
 #[test]
 fn send_target_is_the_picked_phone_else_the_first_paired() {
-    let dev = |n: &str, at, send_to| Device { name: n.into(), token_hash: n.into(), paired_at: at, send_to };
+    let dev = |n: &str, at, send_to| Device { name: n.into(), token_hash: n.into(), paired_at: at, send_to, nickname: None };
     assert_eq!(pick_target(&[]), None);
     assert_eq!(pick_target(&[dev("test", 9, false), dev("phone", 5, false)]).as_deref(), Some("phone"));
     assert_eq!(pick_target(&[dev("test", 9, true), dev("phone", 5, false)]).as_deref(), Some("test"));
+}
+
+/// Live phone telemetry reported over TLS (`POST /status`). Kept in RAM only, never written to disk.
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PhoneStatus {
+    #[serde(default)]
+    pub friendly_name: String,
+    #[serde(default)]
+    pub model: String,
+    #[serde(default)]
+    pub battery: Option<u8>,
+    #[serde(default)]
+    pub charging: bool,
+    #[serde(default)]
+    pub plugged: String,
+    #[serde(default)]
+    pub wifi: bool,
+    #[serde(default)]
+    pub cellular: bool,
+    #[serde(default)]
+    pub ringer: String,
+    #[serde(default)]
+    pub dnd: bool,
+    #[serde(default)]
+    pub power_saver: bool,
+    #[serde(default)]
+    pub airplane: bool,
+    #[serde(default)]
+    pub updated_at: u64,
+}
+
+fn status_map() -> &'static std::sync::Mutex<std::collections::HashMap<String, PhoneStatus>> {
+    static MAP: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, PhoneStatus>>> = std::sync::OnceLock::new();
+    MAP.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+}
+
+pub fn phone_status(token_hash: &str) -> Option<PhoneStatus> {
+    status_map().lock().unwrap().get(token_hash).cloned()
+}
+
+pub fn clean_label(s: &str, max_chars: usize) -> String {
+    s.chars().filter(|c| !c.is_control()).take(max_chars).collect::<String>().trim().to_string()
+}
+
+async fn status_update(axum::Extension(who): axum::Extension<Caller>, Json(mut s): Json<PhoneStatus>) -> StatusCode {
+    s.friendly_name = clean_label(&s.friendly_name, 64);
+    s.model = clean_label(&s.model, 64);
+    s.plugged = clean_label(&s.plugged, 16);
+    s.ringer = clean_label(&s.ringer, 16);
+    s.battery = s.battery.map(|b| b.min(100));
+    s.updated_at = now();
+    status_map().lock().unwrap().insert(who.0, s);
+    StatusCode::NO_CONTENT
 }
 
 /// Which paired phone made the request (its token hash), set by `auth`.
@@ -457,6 +567,7 @@ pub async fn serve() -> Result<(), String> {
     std::thread::spawn(wifidirect::watch);
     std::thread::spawn(tray::run);
     std::thread::spawn(tailscale::watch);
+    std::thread::spawn(|| { refresh_firewall_cache(); });
 
     let app = Router::new()
         .route("/roots", get(roots))
@@ -465,6 +576,7 @@ pub async fn serve() -> Result<(), String> {
         .route("/wifidirect", get(wd_creds))
         .route("/wifidirect/start", post(wd_start))
         .route("/wifidirect/stop", post(wd_stop))
+        .route("/status", post(status_update))
         .route("/list", get(list))
         .route("/file", get(file))
         .route("/thumb", get(thumb))
@@ -569,7 +681,7 @@ async fn pair(Json(r): Json<PairReq>) -> Result<Json<serde_json::Value>, StatusC
     // as the "Send to my phone" target); two phones of the same model would need `revoke` to tell apart.
     match devs.iter_mut().find(|d| d.name == name) {
         Some(d) => d.token_hash = hash(&token),
-        None => devs.push(Device { name: name.clone(), token_hash: hash(&token), paired_at: now(), send_to: false }),
+        None => devs.push(Device { name: name.clone(), token_hash: hash(&token), paired_at: now(), send_to: false, nickname: None }),
     }
     save_devices(&devs).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     log(&format!("paired {}", name.replace(char::is_control, " ")));
@@ -584,9 +696,11 @@ struct Entry {
     dir: bool,
     size: u64,
     modified: u64,
+    #[serde(rename = "readOnly")]
+    read_only: bool,
 }
 
-fn entry(path: &Path) -> Option<Entry> {
+fn entry(path: &Path, read_only: bool) -> Option<Entry> {
     let m = fs::metadata(path).ok()?;
     Some(Entry {
         name: path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string()),
@@ -594,6 +708,7 @@ fn entry(path: &Path) -> Option<Entry> {
         dir: m.is_dir(),
         size: m.len(),
         modified: m.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0),
+        read_only,
     })
 }
 
@@ -639,7 +754,11 @@ struct DeleteReq {
 }
 
 async fn delete(Json(r): Json<DeleteReq>) -> Result<StatusCode, StatusCode> {
+    let cfg = Config::load().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     let p = resolve_child(&r.path)?;
+    if cfg.is_read_only(&p) {
+        return Err(StatusCode::FORBIDDEN);
+    }
     tokio::task::spawn_blocking(move || trash::delete(&p))
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
@@ -709,21 +828,33 @@ struct UploadQ {
 
 /// "Send to laptop": the body is the raw file. Written to a temp file first, so a dropped
 /// connection never leaves a half file under the real name.
-async fn upload(Query(q): Query<UploadQ>, body: Body) -> Result<Json<serde_json::Value>, StatusCode> {
+async fn upload(axum::Extension(who): axum::Extension<Caller>, Query(q): Query<UploadQ>, body: Body) -> Result<Json<serde_json::Value>, StatusCode> {
     use futures_util::StreamExt;
     use tokio::io::AsyncWriteExt;
     if !valid_name(&q.name) {
         return Err(StatusCode::BAD_REQUEST);
     }
+    let phone = device_display_name(&who.0);
+    let tid = transfers::start("down", &q.name, 0, &phone, "active");
     let dir = inbox();
-    fs::create_dir_all(&dir).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    if fs::create_dir_all(&dir).is_err() {
+        transfers::finish(tid, 0, false);
+        return Err(StatusCode::INTERNAL_SERVER_ERROR);
+    }
     let part = dir.join(format!(".incoming-{}.part", &random_token()[..10]));
-    let mut f = tokio::fs::File::create(&part).await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let mut f = match tokio::fs::File::create(&part).await {
+        Ok(f) => f,
+        Err(_) => {
+            transfers::finish(tid, 0, false);
+            return Err(StatusCode::INTERNAL_SERVER_ERROR);
+        }
+    };
     let mut s = body.into_data_stream();
     let mut ok = true;
+    let mut written: u64 = 0;
     while let Some(chunk) = s.next().await {
         match chunk {
-            Ok(b) if f.write_all(&b).await.is_ok() => {}
+            Ok(b) if f.write_all(&b).await.is_ok() => written += b.len() as u64,
             _ => {
                 ok = false;
                 break;
@@ -734,13 +865,16 @@ async fn upload(Query(q): Query<UploadQ>, body: Body) -> Result<Json<serde_json:
     drop(f);
     if !ok {
         let _ = fs::remove_file(&part);
+        transfers::finish(tid, written, false);
         return Err(StatusCode::BAD_REQUEST);
     }
     let target = free_name(&dir, &q.name);
-    fs::rename(&part, &target).map_err(|_| {
+    if fs::rename(&part, &target).is_err() {
         let _ = fs::remove_file(&part);
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
+        transfers::finish(tid, written, false);
+        return Err(StatusCode::INTERNAL_SERVER_ERROR);
+    }
+    transfers::finish(tid, written, true);
     log("received a file from the phone");
     notify("File received from phone", &format!("Saved to Downloads\\Phone Bridge as {}", target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
     Ok(Json(serde_json::json!({ "saved": target.file_name().map(|n| n.to_string_lossy().into_owned()) })))
@@ -748,7 +882,13 @@ async fn upload(Query(q): Query<UploadQ>, body: Body) -> Result<Json<serde_json:
 
 async fn roots() -> Result<Json<Vec<Entry>>, StatusCode> {
     let cfg = Config::load().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    Ok(Json(cfg.roots.iter().filter_map(|r| fs::canonicalize(r).ok()).filter_map(|r| entry(&r)).collect()))
+    Ok(Json(
+        cfg.roots
+            .iter()
+            .filter_map(|r| fs::canonicalize(r).ok())
+            .filter_map(|r| entry(&r, cfg.is_read_only(&r)))
+            .collect(),
+    ))
 }
 
 #[derive(Deserialize)]
@@ -757,9 +897,11 @@ struct PathQ {
 }
 
 async fn list(Query(q): Query<PathQ>) -> Result<Json<Vec<Entry>>, StatusCode> {
-    let dir = resolve(&q.path)?;
+    let cfg = Config::load().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let dir = resolve_in(&q.path, &cfg.roots)?;
+    let ro = cfg.is_read_only(&dir);
     let mut v: Vec<Entry> = tokio::task::spawn_blocking(move || {
-        fs::read_dir(&dir).map(|rd| rd.flatten().filter_map(|e| entry(&e.path())).collect())
+        fs::read_dir(&dir).map(|rd| rd.flatten().filter_map(|e| entry(&e.path(), ro)).collect())
     })
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
@@ -859,5 +1001,24 @@ mod tests {
         assert!(eq_ct("abc123", "abc123"));
         assert!(!eq_ct("abc123", "abc124"));
         assert!(!eq_ct("abc123", "abc12"));
+    }
+
+    #[test]
+    fn read_only_roots_and_nickname_fallback() {
+        let base = std::env::temp_dir().join(format!("pb-ro-{}", random_token()));
+        let ro = base.join("archive");
+        let rw = base.join("shared");
+        fs::create_dir_all(ro.join("sub")).unwrap();
+        fs::create_dir_all(&rw).unwrap();
+        assert!(is_read_only_in(&ro.join("sub"), &[ro.clone()]));
+        assert!(!is_read_only_in(&rw, &[ro.clone()]));
+        let _ = fs::remove_dir_all(base);
+
+        let mut d = Device { name: "CPH2797".into(), token_hash: "h".into(), paired_at: 1, send_to: false, nickname: None };
+        assert_eq!(d.display_name(), "CPH2797");
+        d.nickname = Some("   ".into());
+        assert_eq!(d.display_name(), "CPH2797");
+        d.nickname = Some("Work Phone".into());
+        assert_eq!(d.display_name(), "Work Phone");
     }
 }

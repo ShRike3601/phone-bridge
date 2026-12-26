@@ -21,6 +21,9 @@
   a Windows admin prompt; it is off by default and fully reversible."
 - Screenshots: at least one, 1366×768 or larger: the Phone Bridge Link window (Home and Settings pages),
   without real file names.
+- Store artwork:
+  - Box art (1080×1080): `release/store-assets/box-art-1080x1080.png`
+  - App tile icon (300×300): `release/store-assets/app-tile-300x300.png`
 
 ## Listing text
 **Name:** Phone Bridge Link

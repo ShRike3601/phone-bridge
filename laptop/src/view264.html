@@ -11,19 +11,19 @@
 
   :root {
     --bar: 52px;
-    --bg: #0F0E0D;
-    --deck: #1A1816;
-    --line: rgba(244, 239, 230, 0.12);
-    --ink: #F4EFE6;
-    --sub: #A29A8E;
-    --accent: #FF5A3D;
+    --bg: #0E131B;
+    --deck: #151C27;
+    --line: rgba(237, 242, 250, 0.12);
+    --ink: #EDF2FA;
+    --sub: #92A0B5;
+    --accent: #6D7CFF;
   }
   body {
     margin: 0;
     background-color: var(--bg);
     background-image:
-      radial-gradient(560px 360px at 50% 44%, rgba(255, 90, 61, 0.11), transparent 68%),
-      radial-gradient(rgba(244, 239, 230, 0.08) 1px, transparent 1px);
+      radial-gradient(560px 360px at 50% 44%, rgba(109, 124, 255, 0.13), transparent 68%),
+      radial-gradient(rgba(237, 242, 250, 0.06) 1px, transparent 1px);
     background-size: auto, 22px 22px;
     height: 100vh;
     display: flex;
@@ -41,7 +41,7 @@
     padding: 24px 32px;
     border-radius: 18px;
     border: 1px solid var(--line);
-    background: rgba(26, 24, 22, 0.84);
+    background: rgba(21, 28, 39, 0.88);
     color: var(--ink);
   }
   #msg::before {
@@ -74,8 +74,8 @@
     cursor: pointer;
     transition: background .14s ease, color .14s ease;
   }
-  #bar button:hover { background: rgba(255, 90, 61, 0.14); color: var(--accent) }
-  #bar button:active { background: rgba(255, 90, 61, 0.24) }
+  #bar button:hover { background: rgba(109, 124, 255, 0.16); color: var(--accent) }
+  #bar button:active { background: rgba(109, 124, 255, 0.26) }
   #bar svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round }
   #bar .sep { width: 1px; height: 20px; background: var(--line) }
   :fullscreen { --bar: 0px } :fullscreen #bar { display: none } :fullscreen body { background: #000 }

@@ -86,7 +86,7 @@ fn run(initial_url: String) -> Result<(), String> {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let inst = GetModuleHandleW(None).map_err(|e| e.to_string())?.into();
         let class = w!("PhoneBridgeLinkPanel");
-        let bg = CreateSolidBrush(COLORREF(0x0011_100E));
+        let bg = CreateSolidBrush(COLORREF(0x001B_130E));
         let wc = WNDCLASSW {
             style: CS_HREDRAW | CS_VREDRAW,
             lpfnWndProc: Some(wndproc),
@@ -103,7 +103,7 @@ fn run(initial_url: String) -> Result<(), String> {
         let _ = SystemParametersInfoW(SPI_GETWORKAREA, 0, Some(&mut wa as *mut _ as _), Default::default());
         let wa_w = wa.right - wa.left;
         let wa_h = wa.bottom - wa.top;
-        let w = (1140 * dpi / 96).min(wa_w * 90 / 100);
+        let w = (1180 * dpi / 96).min(wa_w * 92 / 100);
         let h = (820 * dpi / 96).min(wa_h * 90 / 100);
         let x = wa.left + ((wa_w - w) / 2).max(0);
         let y = wa.top + ((wa_h - h) / 2).max(0);

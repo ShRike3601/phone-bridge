@@ -54,15 +54,11 @@ fun Context.rounded(color: Int, radius: Int, strokeColor: Int = 0, strokeWidthDp
     if (strokeColor != 0) setStroke(maxOf(1, dp(strokeWidthDp)), strokeColor)
 }
 
-/** Layered editorial screen backdrop: base tone + warm radial glow + subtle geometric hairline grid. */
+/** Layered Studio Slate screen backdrop: cool porcelain/slate base + subtle soft corner glow. */
 fun Context.editorialBackdrop(): Drawable = object : Drawable() {
     private val base = col(R.color.bg)
-    private val glow = col(R.color.accent_soft)
-    private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = col(R.color.grid_line)
-        strokeWidth = 1f
-    }
-    private val step = dp(28).toFloat()
+    private val glow = col(R.color.slot_files_bg)
+    private val glow2 = col(R.color.slot_clip_bg)
 
     override fun draw(canvas: Canvas) {
         val b = bounds
@@ -70,20 +66,14 @@ fun Context.editorialBackdrop(): Drawable = object : Drawable() {
         val w = b.width().toFloat()
         val h = b.height().toFloat()
         if (w > 0f && h > 0f) {
-            val gp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = RadialGradient(w * 0.92f, h * 0.05f, maxOf(w, h) * 0.68f, glow, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            val p1 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(w * 0.92f, h * 0.04f, maxOf(w, h) * 0.62f, glow, Color.TRANSPARENT, Shader.TileMode.CLAMP)
             }
-            canvas.drawRect(b, gp)
-            var x = b.left.toFloat()
-            while (x <= b.right) {
-                canvas.drawLine(x, b.top.toFloat(), x, b.bottom.toFloat(), gridPaint)
-                x += step
+            val p2 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(w * 0.12f, h * 0.96f, maxOf(w, h) * 0.56f, glow2, Color.TRANSPARENT, Shader.TileMode.CLAMP)
             }
-            var y = b.top.toFloat()
-            while (y <= b.bottom) {
-                canvas.drawLine(b.left.toFloat(), y, b.right.toFloat(), y, gridPaint)
-                y += step
-            }
+            canvas.drawRect(b, p1)
+            canvas.drawRect(b, p2)
         }
     }
 
@@ -93,19 +83,17 @@ fun Context.editorialBackdrop(): Drawable = object : Drawable() {
     override fun getOpacity() = PixelFormat.OPAQUE
 }
 
-/** Atmospheric hero card surface: deep charcoal base + vermilion radial aura + dot matrix + hairline border. */
-fun Context.heroBackdrop(radius: Int = 24): Drawable = object : Drawable() {
+/** Clean Studio Slate hero card surface: tinted hairline border + subtle top-right indigo aura. */
+fun Context.heroBackdrop(radius: Int = 22): Drawable = object : Drawable() {
     private val r = dp(radius).toFloat()
     private val bg = col(R.color.hero)
     private val glow = col(R.color.hero_glow)
     private val border = col(R.color.hero_line)
-    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x1CF5F1E8 }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         color = border
         strokeWidth = maxOf(1f, dp(1).toFloat())
     }
-    private val step = dp(16).toFloat()
 
     override fun draw(canvas: Canvas) {
         val rect = android.graphics.RectF(bounds)
@@ -117,18 +105,9 @@ fun Context.heroBackdrop(radius: Int = 24): Drawable = object : Drawable() {
         val h = rect.height()
         if (w > 0f && h > 0f) {
             val aura = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = RadialGradient(w * 0.94f, h * 0.12f, maxOf(w, h) * 0.72f, glow, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+                shader = RadialGradient(w * 0.96f, h * 0.05f, maxOf(w, h) * 0.72f, glow, Color.TRANSPARENT, Shader.TileMode.CLAMP)
             }
             canvas.drawRect(rect, aura)
-            var y = step * 0.5f
-            while (y < h) {
-                var x = step * 0.5f
-                while (x < w) {
-                    canvas.drawCircle(x, y, 1.3f, dotPaint)
-                    x += step
-                }
-                y += step
-            }
         }
         canvas.restoreToCount(save)
         val inset = borderPaint.strokeWidth * 0.5f
@@ -145,7 +124,7 @@ fun Context.heroBackdrop(radius: Int = 24): Drawable = object : Drawable() {
 /** A background with the touch ripple; [shape] null = plain rectangle (rows inside a clipped card). */
 fun Context.pressable(shape: Drawable?): Drawable {
     val mask = shape ?: GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()) }
-    return RippleDrawable(ColorStateList.valueOf(0x28D9381E), shape, mask)
+    return RippleDrawable(ColorStateList.valueOf(0x244355E8), shape, mask)
 }
 
 fun Context.label(s: CharSequence, sp: Float, color: Int = col(R.color.text), bold: Boolean = false, light: Boolean = false) = TextView(this).apply {
@@ -184,7 +163,7 @@ fun Context.iconButton(res: Int, desc: String, onClick: () -> Unit) = ImageView(
     imageTintList = ColorStateList.valueOf(col(R.color.text))
     scaleType = ImageView.ScaleType.CENTER
     contentDescription = desc
-    background = RippleDrawable(ColorStateList.valueOf(0x28D9381E), null, null) // borderless
+    background = RippleDrawable(ColorStateList.valueOf(0x244355E8), null, null) // borderless
     layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
     setOnClickListener { onClick() }
 }

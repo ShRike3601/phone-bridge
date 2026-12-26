@@ -67,13 +67,16 @@ fn expand(p: &Path) -> Vec<(PathBuf, String)> {
 /// Loopback, from `phone-bridge-daemon.exe send`: one path per line.
 pub async fn send_local(body: String) -> StatusCode {
     let (offers, tx) = state();
+    let target_name = crate::send_target().map(|h| crate::device_display_name(&h)).unwrap_or_else(|| "Phone".into());
     let mut n = 0;
     {
         let mut o = offers.lock().unwrap();
         for p in body.lines().filter(|l| !l.is_empty()) {
             for (path, name) in expand(Path::new(p)) {
                 let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-                let offer = Offer { id: crate::random_token(), path, name, size };
+                let id = crate::random_token();
+                crate::transfers::start_offer(&id, &name, size, &target_name);
+                let offer = Offer { id, path, name, size };
                 let _ = tx.send(line(&offer));
                 o.push(offer);
                 n += 1;
@@ -105,7 +108,7 @@ pub async fn events(Extension(who): Extension<crate::Caller>, ConnectInfo(peer):
     let mine = crate::send_target().as_deref() == Some(&who.0);
     // The tray shows this phone as connected for as long as the stream lives.
     let online = mine.then(|| {
-        let name = crate::load_devices().into_iter().find(|d| d.token_hash == who.0).map(|d| d.name).unwrap_or_default();
+        let name = crate::device_display_name(&who.0);
         crate::tray::online(&name, peer.ip())
     });
     let pause = async {
@@ -158,14 +161,17 @@ pub async fn take(Extension(who): Extension<crate::Caller>, Query(q): Query<IdQ>
     }
     let p = path_of(&q.id).ok_or(StatusCode::NOT_FOUND)?;
     if !p.is_file() {
+        crate::transfers::mark_offer(&q.id, "failed");
         done(Query(q)).await; // deleted or moved since it was sent: stop offering it
         return Err(StatusCode::NOT_FOUND);
     }
+    crate::transfers::mark_offer(&q.id, "active");
     let res = tower_http::services::ServeFile::new(p).oneshot(req).await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     Ok(res.map(Body::new).into_response())
 }
 
 pub async fn done(Query(q): Query<IdQ>) -> StatusCode {
+    crate::transfers::mark_offer(&q.id, "done");
     let gone: Vec<PathBuf> = {
         let mut o = state().0.lock().unwrap();
         let g = o.iter().filter(|x| x.id == q.id).map(|x| x.path.clone()).collect();

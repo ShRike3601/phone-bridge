@@ -113,6 +113,7 @@ class LinkService : Service() {
             if (host != WifiDirect.host && Links.mode(prefs) != "wifidirect" && prefs.getBoolean("wd_req", false)) {
                 runCatching { api.post(host, "/wifidirect/stop", ""); prefs.edit().putBoolean("wd_req", false).apply() }
             }
+            DeviceStatus.push(this, api, host)
             try { listen(api, host) } catch (e: Exception) { android.util.Log.w("pb", "link dropped: $e") } // look again
         }
     }
@@ -128,6 +129,7 @@ class LinkService : Service() {
                 // Every keep-alive (20 s): if a better link answers twice in a row (home again, cable in), reconnect over it.
                 if (l == "ping") {
                     if (!lastConnected) connected(host)
+                    DeviceStatus.push(this, api, host)
                     hits = if (Links.better(prefs, host).any { Links.answers(this, prefs, api, it) }) hits + 1 else 0
                     if (hits >= Links.UPGRADE_AFTER) throw IOException("better link")
                 }

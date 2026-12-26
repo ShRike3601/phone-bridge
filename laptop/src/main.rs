@@ -140,7 +140,12 @@ fn devices() -> Result<(), String> {
     let target = phone_bridge::send_target();
     for x in d {
         let mark = if target.as_deref() == Some(&x.token_hash) { "  <- gets \"Send to my phone\"" } else { "" };
-        println!("{}  (paired {}){mark}", x.name, x.paired_at);
+        let disp = x.display_name();
+        if disp != x.name {
+            println!("{disp} ({})  (paired {}){mark}", x.name, x.paired_at);
+        } else {
+            println!("{}  (paired {}){mark}", x.name, x.paired_at);
+        }
     }
     Ok(())
 }

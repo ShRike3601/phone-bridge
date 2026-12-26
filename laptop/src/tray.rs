@@ -98,6 +98,17 @@ pub fn status() -> Option<String> {
     STATUS.lock().unwrap().1.clone()
 }
 
+pub fn rename_if_online(new_name: &str) {
+    let mut s = STATUS.lock().unwrap();
+    if let Some(cur) = s.1.as_mut() {
+        if let Some((_, link)) = cur.split_once(" connected over ") {
+            *cur = format!("{new_name} connected over {link}");
+        }
+    }
+    drop(s);
+    refresh();
+}
+
 type Picked = tokio::sync::oneshot::Sender<Option<String>>;
 
 /// Windows' folder picker for the window's "Add folder". Runs on the tray thread, which has COM and
