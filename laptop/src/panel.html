@@ -891,7 +891,7 @@ function renderCsv(text, sep, body) {
 
 // ---- Full-width Phone Files Explorer + Real Thumbnails + Multi-Select + Lightbox Viewer ----
 let pfsStack = [], pfsItems = [], pfsVisible = [], pfsGrid = localStorage.getItem('pb_pfs_view') !== 'list';
-let pfsSel = new Set(), currentPreview = null, currentIdx = -1, updDismissed = false;
+let pfsSel = new Set(), currentPreview = null, currentIdx = -1, pfsFocus = null, updDismissed = false;
 const pfsTileInit = Number(localStorage.getItem('pb_pfs_size') || 156);
 document.documentElement.style.setProperty('--tile-sz', pfsTileInit + 'px');
 $('pfs-size').value = pfsTileInit;
@@ -980,7 +980,7 @@ function pfsRender() {
         th.append(f);
       };
       if (!isDir && isMedia(item.name) && !b.blocked && !S?.androidOutdated) {
-        const img = el('img'); img.loading = 'lazy'; img.src = thumbUrl(tree, item);
+        const img = el('img'); img.loading = 'lazy'; img.draggable = false; img.src = thumbUrl(tree, item);
         img.onerror = fallback;
         th.append(img);
         if (isVideo(item.name)) {
@@ -997,14 +997,14 @@ function pfsRender() {
       }
       card.append(el('div', 'gn', item.name));
       if (!isDir) card.append(el('div', 'gs', b.blocked ? 'Blocked' : fmtBytes(item.size)));
-      card.title = item.name;
+      card.title = isDir ? item.name : (item.name + ' — Double-click to open on PC · Space to quick preview');
       card.onclick = e => {
         if (e.ctrlKey && !isDir) return toggleSel(item.id);
         if (pfsSel.size > 0 && !isDir) return toggleSel(item.id);
         if (isDir) pfsOpenDir(item);
+        else { pfsFocus = item; }
       };
-      card.ondblclick = () => { if (isDir) pfsOpenDir(item); else openViewer(item); };
-      // Single-click opens folders; for convenience on files, double-click opens the lightbox (matches Explorer!)
+      card.ondblclick = () => { if (isDir) pfsOpenDir(item); else openInWindows(item); };
       box.append(card);
     } else {
       const row = el('div', 'row click' + (isSel ? ' sel' : ''));
@@ -1015,7 +1015,7 @@ function pfsRender() {
       }
       const tile = el('span', 'tile ' + b.cls);
       if (!isDir && isMedia(item.name) && !b.blocked && !S?.androidOutdated) {
-        const img = el('img'); img.loading = 'lazy'; img.src = thumbUrl(tree, item); img.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:8px';
+        const img = el('img'); img.loading = 'lazy'; img.draggable = false; img.src = thumbUrl(tree, item); img.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:8px';
         img.onerror = () => { tile.replaceChildren(el('span', 'ext-pill', b.txt.slice(0, 4))); };
         tile.append(img);
       } else if (isDir) tile.append(icon(ICONS.folder));
@@ -1025,12 +1025,19 @@ function pfsRender() {
       if (!isDir) txt.append(el('div', 's', fmtBytes(item.size) + (b.blocked ? ' · Blocked executable' : (item.modified ? ' · ' + day(item.modified / 1000) : ''))));
       row.append(tile, txt);
       if (b.blocked) row.append(el('span', 'badge coral', 'Blocked'));
+      else if (!isDir) {
+        const pv = el('button', 'icon-btn edit'); pv.title = 'Quick preview';
+        pv.innerHTML = '<svg viewBox="0 0 20 20"><path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z"/><circle cx="10" cy="10" r="2.2"/></svg>';
+        pv.onclick = e => { e.stopPropagation(); openViewer(item); };
+        row.append(pv);
+      }
       row.onclick = e => {
         if (e.ctrlKey && !isDir) return toggleSel(item.id);
         if (pfsSel.size > 0 && !isDir) return toggleSel(item.id);
         if (isDir) pfsOpenDir(item);
+        else { pfsFocus = item; }
       };
-      row.ondblclick = () => { if (isDir) pfsOpenDir(item); else openViewer(item); };
+      row.ondblclick = () => { if (isDir) pfsOpenDir(item); else openInWindows(item); };
       box.append(row);
     }
   }
@@ -1041,6 +1048,27 @@ function pfsOpenDir(item) {
   pfsStack.push({ label: item.name, tree: item.tree || item.treeUri || '', doc: item.id || item.doc || '' });
   $('pfs-search').value = '';
   pfsRefresh();
+}
+
+async function openInWindows(item) {
+  if (BLOCKED_EXTS.has(extOf(item.name))) {
+    toast('Blocked for safety: executable files cannot be opened.');
+    return;
+  }
+  if (S?.androidOutdated) {
+    toast('Update the Android app to v' + S.latestAndroidVersion + ' to open phone files directly.');
+    return;
+  }
+  const cur = pfsStack.at(-1);
+  if (!cur) return;
+  toast('Opening ' + item.name + ' on this PC…');
+  try {
+    const res = await apiJson('phone/preview', { tree: cur.tree, doc: item.id, name: item.name });
+    if (res.blocked) return toast(res.reason || 'Blocked for safety.');
+    await apiJson('phone/open', { token: res.token });
+  } catch (e) {
+    toast(e.message || 'Could not open file on PC');
+  }
 }
 
 async function openViewer(item) {
@@ -1072,7 +1100,7 @@ async function openViewer(item) {
     currentPreview = { ...res, tree: cur.tree, doc: item.id };
     $('pv-open').hidden = false; $('pv-save').hidden = false;
     if (res.kind === 'image') {
-      const img = el('img'); img.src = res.url; img.onclick = () => img.classList.toggle('zoom'); body.replaceChildren(img);
+      const img = el('img'); img.draggable = false; img.src = res.url; img.onclick = () => img.classList.toggle('zoom'); body.replaceChildren(img);
     } else if (res.kind === 'video') {
       const v = el('video'); v.src = res.url; v.controls = true; v.autoplay = true; body.replaceChildren(v);
     } else if (res.kind === 'audio') {
@@ -1103,9 +1131,15 @@ $('pv-next').onclick = () => viewerStep(1);
 $('pv-close').onclick = () => $('viewer-dlg').close();
 $('viewer-dlg').addEventListener('close', () => { $('pv-body').replaceChildren(); });
 addEventListener('keydown', e => {
-  if (!$('viewer-dlg').open) return;
-  if (e.key === 'ArrowLeft') viewerStep(-1);
-  else if (e.key === 'ArrowRight') viewerStep(1);
+  if ($('viewer-dlg').open) {
+    if (e.key === 'ArrowLeft') viewerStep(-1);
+    else if (e.key === 'ArrowRight') viewerStep(1);
+    return;
+  }
+  if (e.key === ' ' && document.querySelector('#phone-files.on') && document.activeElement?.tagName !== 'INPUT' && pfsFocus) {
+    e.preventDefault();
+    openViewer(pfsFocus);
+  }
 });
 
 $('pv-open').onclick = async () => { if (!currentPreview?.token) return; try { await apiJson('phone/open', { token: currentPreview.token }); toast('Opened in Windows app'); } catch (e) { toast(e.message); } };
@@ -1343,9 +1377,22 @@ $('ts-now').onclick = () => api('tailscale/now', '').then(() => { toast('Startin
 $('add-folder').onclick = () => api('folders/add', '').then(load);
 $('quit').onclick = async () => { if (!await confirmBox('Quit Phone Bridge Link?', 'Disconnects until reopened from Start menu.', 'Quit')) return; fetch('api/quit', { method: 'POST' }).catch(() => {}); setTimeout(() => close(), 300); };
 
-addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); document.body.classList.add('over'); } });
+// Only send files dragged from outside this window (never accidental drags of in-app thumbnails/previews!).
+let internalDrag = false;
+addEventListener('dragstart', () => { internalDrag = true; }, true);
+addEventListener('dragend', () => { internalDrag = false; }, true);
+addEventListener('dragover', e => {
+  if (internalDrag || !e.dataTransfer?.types?.includes('Files')) return;
+  e.preventDefault(); document.body.classList.add('over');
+});
 addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('over'); });
-addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('over'); const files = [...e.dataTransfer.items].filter(i => i.kind === 'file' && !i.webkitGetAsEntry()?.isDirectory).map(i => i.getAsFile()); if (files.length) send(files); });
+addEventListener('drop', e => {
+  if (internalDrag) { internalDrag = false; return; }
+  e.preventDefault(); document.body.classList.remove('over');
+  if (!e.dataTransfer?.items) return;
+  const files = [...e.dataTransfer.items].filter(i => i.kind === 'file' && !i.webkitGetAsEntry()?.isDirectory).map(i => i.getAsFile());
+  if (files.length) send(files);
+});
 
 const setNavHidden = hide => { document.body.classList.toggle('nav-collapsed', hide); $('nav-toggle').setAttribute('aria-expanded', String(!hide)); localStorage.setItem('pb_nav_hidden', hide ? '1' : '0'); };
 if (localStorage.getItem('pb_nav_hidden') === '1') document.body.classList.add('nav-collapsed');
