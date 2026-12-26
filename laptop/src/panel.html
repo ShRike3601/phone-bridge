@@ -563,6 +563,7 @@
     <div class="page-head">
       <div><div class="eyebrow"><span class="dot yellow"></span>Session Activity</div><h1>Transfers</h1></div>
       <div class="btn-row">
+        <button class="btn sm" id="tx-clear">Clear list</button>
         <button class="btn sm" id="tx-dl">Open Downloads</button>
         <button class="btn primary sm" id="tx-send">Send files</button>
       </div>
@@ -828,6 +829,24 @@ function renderTransfers(list, container, limit) {
     const txt = el('div', 'grow'); txt.append(el('div', 't', t.name), el('div', 's', (t.dir === 'up' ? 'To ' : 'From ') + (t.phone || 'phone') + ' · ' + fmtBytes(t.size) + ' · ' + clock(t.at)));
     const cls = t.status === 'done' ? 'mint' : (t.status === 'failed' ? 'coral' : (t.status === 'active' ? 'sky' : 'yellow'));
     row.append(tile, txt, el('span', 'badge ' + cls, t.status === 'done' ? 'Done' : (t.status === 'failed' ? 'Failed' : (t.status === 'active' ? 'Active' : 'Queued'))));
+    if (t.canLocate) {
+      const loc = el('button', 'icon-btn edit');
+      loc.title = 'Show in folder';
+      loc.setAttribute('aria-label', 'Show ' + t.name + ' in folder');
+      loc.append(icon(ICONS.folder));
+      loc.onclick = async () => { await apiJson('transfers/locate', { id: t.id }); };
+      row.append(loc);
+    }
+    if (t.status !== 'active') {
+      const rm = el('button', 'icon-btn');
+      rm.title = 'Remove from list (keeps file on disk)';
+      rm.setAttribute('aria-label', 'Remove ' + t.name + ' from list');
+      rm.append(icon(ICONS.remove));
+      rm.onclick = async () => {
+        try { await apiJson('transfers/remove', { id: t.id }); load(); } catch (e) {}
+      };
+      row.append(rm);
+    }
     container.append(row);
   }
 }
@@ -1505,6 +1524,10 @@ $('cam-obs').onclick = async () => { const u = S?.cam?.obsUrl; if (!u) return to
 $('obs-action').onclick = () => S?.cam?.obsInstalled ? api('obs/launch', '').then(() => toast('Launching OBS Studio')) : api('open-url', 'obs');
 $('vb-get').onclick = () => api('open-url', 'vbcable');
 $('mic-open-dl').onclick = () => api('open-dir', 'downloads'); $('tx-dl').onclick = () => api('open-dir', 'downloads'); $('fl-dl').onclick = () => api('open-dir', 'downloads');
+$('tx-clear').onclick = async () => {
+  if (!S?.transfers?.length) return;
+  try { await api('transfers/clear', ''); toast('Transfer list cleared (files kept on disk)'); load(); } catch (e) { toast('Could not clear list'); }
+};
 $('set-open-dl').onclick = () => api('open-dir', 'downloads'); $('set-open-data').onclick = () => api('open-dir', 'data');
 
 $('mic-toggle').onclick = () => api('mic/control', S?.mic?.active ? 'stop' : 'start').then(() => setTimeout(load, 400), () => toast('Phone not connected'));

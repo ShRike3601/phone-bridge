@@ -75,7 +75,7 @@ pub async fn send_local(body: String) -> StatusCode {
             for (path, name) in expand(Path::new(p)) {
                 let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
                 let id = crate::random_token();
-                crate::transfers::start_offer(&id, &name, size, &target_name);
+                crate::transfers::start_offer(&id, &name, size, &target_name, Some(path.clone()));
                 let offer = Offer { id, path, name, size };
                 let _ = tx.send(line(&offer));
                 o.push(offer);

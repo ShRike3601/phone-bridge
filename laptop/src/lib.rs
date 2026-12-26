@@ -27,8 +27,8 @@ use tower::ServiceExt;
 
 pub const SERVICE_TYPE: &str = "_phonebridge._tcp.local.";
 pub const PAIR_SECONDS: u64 = 300;
-pub const LATEST_ANDROID_CODE: u32 = 14;
-pub const LATEST_ANDROID_VERSION: &str = "1.5.4";
+pub const LATEST_ANDROID_CODE: u32 = 15;
+pub const LATEST_ANDROID_VERSION: &str = "1.5.5";
 pub const ANDROID_APK_URL: &str = "https://github.com/ShRike3601/phone-bridge/releases/latest/download/PhoneBridgeLink.apk";
 
 pub mod cam;
@@ -910,6 +910,7 @@ async fn upload(axum::Extension(who): axum::Extension<Caller>, headers: axum::ht
         return Err(StatusCode::INTERNAL_SERVER_ERROR);
     }
     transfers::finish(tid, written, true);
+    transfers::set_path(tid, target.clone());
     log("received a file from the phone");
     notify("File received from phone", &format!("Saved to Downloads\\Phone Bridge as {}", target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
     Ok(Json(serde_json::json!({ "saved": target.file_name().map(|n| n.to_string_lossy().into_owned()) })))

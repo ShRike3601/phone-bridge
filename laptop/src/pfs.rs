@@ -222,6 +222,7 @@ pub async fn file_reply(Extension(who): Extension<crate::Caller>, Query(q): Quer
         return StatusCode::INTERNAL_SERVER_ERROR;
     }
     crate::transfers::finish(tid, written, true);
+    crate::transfers::set_path(tid, target.clone());
     let saved = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     crate::log("pulled a file from the phone");
     crate::notify("File saved from phone", &format!("Saved to Downloads\\Phone Bridge as {saved}"));

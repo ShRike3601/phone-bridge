@@ -47,6 +47,9 @@ pub fn routes() -> Router {
         .route("/api/phone/open", post(crate::pfs::api_open_cached))
         .route("/api/phone/thumb", get(crate::pfs::api_thumb))
         .route("/api/transfers/active", get(|| async { Json(crate::transfers::active_list()) }))
+        .route("/api/transfers/locate", post(transfer_locate))
+        .route("/api/transfers/remove", post(transfer_remove))
+        .route("/api/transfers/clear", post(|| async { crate::transfers::clear_finished(); StatusCode::NO_CONTENT }))
         .route("/api/open-dir", post(open_dir))
         .route("/api/open-url", post(open_helper_url))
         .route("/api/obs/launch", post(obs_launch))
@@ -318,6 +321,33 @@ async fn obs_launch() -> StatusCode {
         cmd.current_dir(dir);
     }
     if cmd.spawn().is_ok() { StatusCode::NO_CONTENT } else { StatusCode::INTERNAL_SERVER_ERROR }
+}
+
+async fn transfer_locate(Json(body): Json<serde_json::Value>) -> StatusCode {
+    let Some(id) = body.get("id").and_then(|v| v.as_u64()) else { return StatusCode::BAD_REQUEST };
+    if let Some(p) = crate::transfers::path_of(id) {
+        if p.is_file() {
+            if std::process::Command::new("explorer.exe")
+                .arg(format!("/select,{}", p.display()))
+                .spawn()
+                .is_ok()
+            {
+                return StatusCode::NO_CONTENT;
+            }
+        }
+    }
+    let dl = crate::inbox();
+    let _ = std::fs::create_dir_all(&dl);
+    if std::process::Command::new("explorer.exe").arg(dl).spawn().is_ok() {
+        StatusCode::NO_CONTENT
+    } else {
+        StatusCode::INTERNAL_SERVER_ERROR
+    }
+}
+
+async fn transfer_remove(Json(body): Json<serde_json::Value>) -> StatusCode {
+    let Some(id) = body.get("id").and_then(|v| v.as_u64()) else { return StatusCode::BAD_REQUEST };
+    if crate::transfers::remove(id) { StatusCode::NO_CONTENT } else { StatusCode::NOT_FOUND }
 }
 
 async fn open_dir(which: String) -> StatusCode {

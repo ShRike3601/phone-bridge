@@ -35,6 +35,10 @@ pub struct Transfer {
     /// Hidden from the Transfers history list (e.g. temporary preview/open downloads).
     #[serde(skip)]
     pub ephemeral: bool,
+    /// Full path on this PC (kept in RAM only, never serialized to the UI).
+    #[serde(skip)]
+    local_path: Option<std::path::PathBuf>,
+    pub can_locate: bool,
 }
 
 fn now_ms() -> u64 {
@@ -81,11 +85,14 @@ pub fn start_ex(dir: &'static str, name: &str, size: u64, phone: &str, status: &
         status,
         phone: phone.to_string(),
         ephemeral,
+        local_path: None,
+        can_locate: false,
     })
 }
 
-pub fn start_offer(offer_id: &str, name: &str, size: u64, phone: &str) -> u64 {
+pub fn start_offer(offer_id: &str, name: &str, size: u64, phone: &str, local_path: Option<std::path::PathBuf>) -> u64 {
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+    let can_locate = local_path.as_ref().is_some_and(|p| p.is_file() && !p.starts_with(crate::state_dir().join("drop")));
     push(Transfer {
         id,
         offer_id: Some(offer_id.to_string()),
@@ -100,7 +107,33 @@ pub fn start_offer(offer_id: &str, name: &str, size: u64, phone: &str) -> u64 {
         status: "queued",
         phone: phone.to_string(),
         ephemeral: false,
+        local_path: if can_locate { local_path } else { None },
+        can_locate,
     })
+}
+
+pub fn set_path(id: u64, path: std::path::PathBuf) {
+    let mut b = log_buf().lock().unwrap();
+    if let Some(t) = b.iter_mut().find(|x| x.id == id) {
+        t.can_locate = path.exists();
+        t.local_path = Some(path);
+    }
+}
+
+pub fn path_of(id: u64) -> Option<std::path::PathBuf> {
+    log_buf().lock().unwrap().iter().find(|x| x.id == id).and_then(|x| x.local_path.clone())
+}
+
+pub fn remove(id: u64) -> bool {
+    let mut b = log_buf().lock().unwrap();
+    let before = b.len();
+    b.retain(|x| x.id != id);
+    b.len() != before
+}
+
+pub fn clear_finished() {
+    let mut b = log_buf().lock().unwrap();
+    b.retain(|x| x.status == "active");
 }
 
 pub fn progress(id: u64, done_bytes: u64, total: u64) {
@@ -169,7 +202,7 @@ mod tests {
 
     #[test]
     fn records_and_updates_in_memory() {
-        let up = start_offer("offer-test-1", "doc.pdf", 1234, "My Phone");
+        let up = start_offer("offer-test-1", "doc.pdf", 1234, "My Phone", None);
         mark_offer("offer-test-1", "active");
         mark_offer("offer-test-1", "done");
         let dn = start("down", "pic.jpg", 4321, "My Phone", "active");
@@ -185,5 +218,9 @@ mod tests {
         assert_eq!(d.status, "done");
         assert_eq!(d.dir, "down");
         assert_eq!(d.size, 4321);
+        assert!(remove(up));
+        assert!(list().iter().all(|t| t.id != up));
+        clear_finished();
+        assert!(list().iter().all(|t| t.status == "active"));
     }
 }
