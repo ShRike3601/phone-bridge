@@ -8,8 +8,15 @@ import android.widget.Switch
 /** Settings: bridge on/off, link mode, app lock, forget, about. */
 fun MainActivity.settingsView(): View {
     val c = vbox(padH = 18, padV = 6)
+    val version = packageManager.getPackageInfo(packageName, 0).versionName
     // Negative margin lines the back arrow up with the file browser's (the column has 18 dp padding).
-    c.addView(topBar(displayLabel("Settings", 30f, bold = true), { go("home") }), lp(MATCH, WRAP).apply { marginStart = -dp(14) })
+    c.addView(topBar(
+        vbox().apply {
+            addView(eyebrow("Preferences · v$version", col(R.color.sub)))
+            addView(displayLabel("Settings", 30f, bold = true))
+        },
+        { go("home") }
+    ), lp(MATCH, WRAP).apply { marginStart = -dp(14) })
     fun section(name: String, vararg rows: View) {
         c.addView(eyebrow(name, col(R.color.sub)).apply { setPadding(dp(4), dp(22), 0, dp(8)) })
         c.addView(card().apply { rows.forEachIndexed { i, r ->
@@ -73,7 +80,6 @@ fun MainActivity.settingsView(): View {
             row("Forget this PC", "You will need to pair again", col(R.color.danger)) { forget() },
         )
     }
-    val version = packageManager.getPackageInfo(packageName, 0).versionName
     section("About",
         row("Phone Bridge Link $version", "Private and offline: end-to-end encrypted, no cloud, no tracking.") {},
     )

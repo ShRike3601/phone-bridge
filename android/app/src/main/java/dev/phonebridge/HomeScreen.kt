@@ -9,11 +9,12 @@ import android.widget.TextView
 /** Landing screen: flat matte carbon/paper with solid Mint, Sky, Yellow, and Pink accents (no gradients). */
 fun MainActivity.homeView(animate: Boolean = false): View {
     val c = vbox(padH = 18, padV = 6)
+    val myVer = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
     val header = LinearLayout(this).apply {
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(4), dp(8), 0, dp(10))
         addView(vbox().apply {
-            addView(eyebrow("Direct Bridge", col(R.color.good)))
+            addView(eyebrow("Direct Bridge" + if (myVer.isNotEmpty()) "  ·  v$myVer" else "", col(R.color.good)))
             addView(displayLabel("Phone Bridge Link", 30f, bold = true).apply { setPadding(0, dp(2), 0, 0) })
         }, lp(0, WRAP, 1f))
         addView(LinearLayout(context).apply {

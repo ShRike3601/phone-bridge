@@ -390,7 +390,7 @@
   <!-- HOME -->
   <section class="page" id="home">
     <div class="page-head">
-      <div><div class="eyebrow"><span class="dot mint"></span>Direct Device Bridge</div><h1>Home</h1></div>
+      <div><div class="eyebrow"><span class="dot mint"></span>Direct Device Bridge <span class="badge" id="home-ver" style="margin-left:4px;font-size:9px;padding:2px 7px"></span></div><h1>Home</h1></div>
       <div class="btn-row" style="align-items:center">
         <button class="btn sm" id="home-refresh" title="Refresh connection status"><svg viewBox="0 0 20 20"><path d="M16 10a6 6 0 1 1-1.8-4.2L16 7.5M16 3v4.5h-4.5"/></svg>Refresh</button>
         <div class="power-pill"><span id="bridge-lbl">Bridge On</span><label class="switch"><input type="checkbox" id="bridge"><span></span></label></div>
@@ -643,7 +643,7 @@
 
   <!-- SETTINGS (2-column balanced, configurable controls only) -->
   <section class="page" id="settings">
-    <div class="page-head"><div><div class="eyebrow"><span class="dot yellow"></span>Preferences</div><h1>Settings</h1></div></div>
+    <div class="page-head"><div><div class="eyebrow"><span class="dot yellow"></span>Preferences <span class="badge" id="set-ver" style="margin-left:4px;font-size:9px;padding:2px 7px"></span></div><h1>Settings</h1></div></div>
     <div class="grid-even">
       <div class="col">
         <div class="card rows">
@@ -1318,6 +1318,8 @@ async function load() {
     return;
   }
   $('ver').textContent = 'VER ' + S.version;
+  $('home-ver').textContent = 'v' + S.version;
+  $('set-ver').textContent = 'v' + S.version;
   $('laptop').textContent = S.laptop || 'This PC';
   $('conn-roots').textContent = S.roots.length + (S.roots.length === 1 ? ' folder' : ' folders');
   const mp = []; if (S.cam?.active) mp.push('Cam live'); if (S.mic?.active) mp.push('Mic live');
