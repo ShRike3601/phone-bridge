@@ -29,7 +29,7 @@ use windows::{
         UI::{
             Controls::MARGINS,
             HiDpi::{
-                GetDpiForSystem, SetProcessDpiAwarenessContext,
+                GetDpiForSystem, GetDpiForWindow, SetProcessDpiAwarenessContext,
                 DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
             },
             Input::KeyboardAndMouse::ReleaseCapture,
@@ -103,8 +103,8 @@ fn run(initial_url: String) -> Result<(), String> {
         let _ = SystemParametersInfoW(SPI_GETWORKAREA, 0, Some(&mut wa as *mut _ as _), Default::default());
         let wa_w = wa.right - wa.left;
         let wa_h = wa.bottom - wa.top;
-        let w = (1180 * dpi / 96).min(wa_w * 92 / 100);
-        let h = (820 * dpi / 96).min(wa_h * 90 / 100);
+        let w = (1120 * dpi / 96).min(wa_w * 92 / 100);
+        let h = (600 * dpi / 96).min(wa_h * 90 / 100);
         let x = wa.left + ((wa_w - w) / 2).max(0);
         let y = wa.top + ((wa_h - h) / 2).max(0);
 
@@ -269,6 +269,44 @@ unsafe fn handle_cmd(hwnd: HWND, cmd: &str) {
         "close" => {
             let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
         }
+        s if s.starts_with("fit:") => {
+            if !IsZoomed(hwnd).as_bool() {
+                if let Ok(css_h) = s[4..].parse::<f64>() {
+                    let dpi = GetDpiForWindow(hwnd).max(96) as i32;
+                    let mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+                    let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+                    let (wa_top, wa_bot) = if GetMonitorInfoW(mon, &mut mi).as_bool() {
+                        (mi.rcWork.top, mi.rcWork.bottom)
+                    } else {
+                        (0, 1080)
+                    };
+                    let wa_h = wa_bot - wa_top;
+                    let min_h = 420 * dpi / 96;
+                    let max_h = wa_h * 88 / 100;
+                    let want_h = ((css_h.ceil() as i32) * dpi / 96).clamp(min_h, max_h);
+                    let mut rc = RECT::default();
+                    if GetWindowRect(hwnd, &mut rc).is_ok() {
+                        let cur_h = rc.bottom - rc.top;
+                        if (cur_h - want_h).abs() > 14 {
+                            let new_y = if rc.top + want_h > wa_bot {
+                                (wa_bot - want_h).max(wa_top)
+                            } else {
+                                rc.top
+                            };
+                            let _ = SetWindowPos(
+                                hwnd,
+                                None,
+                                rc.left,
+                                new_y,
+                                rc.right - rc.left,
+                                want_h,
+                                SWP_NOZORDER | SWP_NOACTIVATE,
+                            );
+                        }
+                    }
+                }
+            }
+        }
         s if s.starts_with("ht:") => {
             if let Ok(ht) = s[3..].parse::<usize>() {
                 if matches!(ht, 10..=17) {
@@ -298,7 +336,7 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
         WM_GETMINMAXINFO => {
             let mm = &mut *(l.0 as *mut MINMAXINFO);
             let dpi = GetDpiForSystem().max(96) as i32;
-            mm.ptMinTrackSize = POINT { x: 760 * dpi / 96, y: 540 * dpi / 96 };
+            mm.ptMinTrackSize = POINT { x: 760 * dpi / 96, y: 420 * dpi / 96 };
             LRESULT(0)
         }
         WM_SIZE => {

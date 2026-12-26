@@ -226,7 +226,7 @@
   body.nav-collapsed nav .ver { border-top-color: transparent; height: 0; padding: 0 }
 
   /* Full-width workspace canvas */
-  main { flex: 1; overflow-y: auto; padding: 36px 28px 28px }
+  main { flex: 1; overflow-y: auto; padding: 38px 28px 26px }
   .page { width: 100%; max-width: 1220px; margin: 0 auto; display: none }
   .page.on { display: block }
 
@@ -287,10 +287,14 @@
     display: grid;
     grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
     gap: 16px;
-    align-items: start;
+    align-items: stretch;
   }
   @media (max-width: 900px) { .bento { grid-template-columns: 1fr } }
   .col { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
+  .col > .card.grow-card { flex: 1; display: flex; flex-direction: column }
+  .col > .card.grow-card > .rows { flex: 1; display: flex; flex-direction: column }
+  .col > .card.grow-card > .rows > .empty { flex: 1; display: grid; place-items: center }
+  .hero-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px }
 
   .card {
     background: var(--card);
@@ -466,6 +470,8 @@
   .action .s { color: var(--sub); font-size: 12.5px; margin-top: 2px }
 
   .drop-inline {
+    flex: 1;
+    min-height: 54px;
     border: 1.5px dashed var(--line);
     border-radius: 14px;
     padding: 14px 16px;
@@ -718,6 +724,10 @@
             <span class="pill" id="status-pill">…</span>
           </div>
           <div class="status-strip" id="status-strip" hidden></div>
+          <div class="hero-acts" id="hero-acts" hidden>
+            <button class="btn primary sm" id="hero-pair-btn"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg>Pair a phone</button>
+            <button class="btn sm" id="hero-apk-btn"><svg viewBox="0 0 20 20"><path d="M10 3v10M6 9l4 4 4-4M4 15.5h12"/></svg>Get Android app</button>
+          </div>
         </div>
 
         <div class="actions reveal reveal-2">
@@ -758,7 +768,7 @@
           <div class="kv"><span>Shared folders</span><strong id="conn-roots">0</strong></div>
         </div>
 
-        <div class="card reveal reveal-3">
+        <div class="card grow-card reveal reveal-3">
           <div class="card-head">
             <h3>Recent transfers</h3>
             <a href="#transfers">View all</a>
@@ -828,7 +838,6 @@
     <div class="reveal reveal-2">
       <h2>Connections</h2>
       <div class="card rows">
-        <div class="row"><span class="tile good"><svg viewBox="0 0 20 20"><path d="M10 2.5v11M7 5.5l3-3 3 3M6 9v2.5l4 2 4-2V9M10 13.5v4"/></svg></span><div class="grow"><div class="t">USB cable</div><div class="s">Fastest. Used whenever the cable is plugged in</div></div></div>
         <div class="row">
           <span class="tile clip"><svg viewBox="0 0 20 20"><circle cx="5" cy="10" r="2"/><circle cx="15" cy="10" r="2"/><path d="M7 10h6"/></svg></span>
           <div class="grow"><div class="t">Wi-Fi Direct</div><div class="s" id="wd">Turns on automatically when your phone switches to Wi-Fi Direct, or switch on here when away with no router</div></div>
@@ -838,10 +847,9 @@
           <span class="tile warn" id="fw-tile"><svg viewBox="0 0 20 20"><path d="M10 2.5 4 5v4.5c0 3.7 2.6 6.8 6 8 3.4-1.2 6-4.3 6-8V5z"/></svg></span>
           <div class="grow"><div class="t">Wi-Fi Direct firewall rule</div><div class="s" id="fw-s">Checking Windows Firewall rule for 192.168.137.0/24…</div></div>
           <button class="btn sm" id="fw-check">Check</button>
-          <button class="btn sm primary" id="fw-fix">Fix firewall</button>
+          <button class="btn sm" id="fw-fix">Fix firewall</button>
         </div>
-        <div class="row"><span class="tile clip"><svg viewBox="0 0 20 20"><path d="M2.5 8a11 11 0 0 1 15 0M5 11a7.5 7.5 0 0 1 10 0M7.5 14a3.5 3.5 0 0 1 5 0"/></svg></span><div class="grow"><div class="t">Wi-Fi</div><div class="s">When both are on the same Wi-Fi network</div></div></div>
-        <div class="row">
+        <div class="row" id="ts-row">
           <span class="tile screen"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M2.5 10h15M10 2.5c2.2 2.2 2.2 12.8 0 15M10 2.5c-2.2 2.2-2.2 12.8 0 15"/></svg></span>
           <div class="grow"><div class="t">Tailscale only when away</div><div class="s" id="ts-s">Reaches this PC from anywhere, like mobile data</div></div>
           <button class="btn sm" id="ts-now" hidden>Turn on now</button>
@@ -940,6 +948,23 @@ function fmtBytes(n) {
 }
 
 // ---- sections ----
+let lastFitH = 0;
+function fitWindow(force) {
+  if (!window.chrome?.webview) return;
+  if (document.querySelector('dialog[open]')) return;
+  const active = document.querySelector('.page.on');
+  if (!active) return;
+  requestAnimationFrame(() => {
+    const main = document.querySelector('main');
+    const cs = getComputedStyle(main);
+    const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    const h = Math.ceil(active.getBoundingClientRect().height + pad + 2);
+    if (!force && Math.abs(h - lastFitH) <= 14) return;
+    lastFitH = h;
+    window.chrome.webview.postMessage('fit:' + h);
+  });
+}
+
 function show() {
   const want = location.hash.slice(1) || 'home';
   const page = want === 'pair' ? 'phones' : want;
@@ -950,6 +975,7 @@ function show() {
     a.toggleAttribute('aria-current', on);
   }
   if (want === 'pair') { history.replaceState(null, '', '#phones'); pair(); }
+  fitWindow(true);
 }
 addEventListener('hashchange', show);
 
@@ -1042,21 +1068,25 @@ async function load() {
   if (fw === true) {
     $('fw-tile').className = 'tile good';
     $('fw-s').textContent = 'Allowed on 192.168.137.0/24 with no blocking rule found.';
-    $('fw-fix').textContent = 'Re-check & fix';
+    $('fw-fix').textContent = 'Re-apply';
+    $('fw-fix').className = 'btn sm';
   } else if (fw === false) {
     $('fw-tile').className = 'tile warn';
     $('fw-s').textContent = 'Windows Firewall may block Wi-Fi Direct. Click Fix firewall to allow Phone Bridge Link on 192.168.137.0/24 (asks admin once).';
     $('fw-fix').textContent = 'Fix firewall';
+    $('fw-fix').className = 'btn sm primary';
   } else {
     $('fw-tile').className = 'tile clip';
     $('fw-s').textContent = 'Not checked yet. Click Check to verify Windows Firewall rules for Wi-Fi Direct.';
     $('fw-fix').textContent = 'Fix firewall';
+    $('fw-fix').className = 'btn sm';
   }
 
   const pill = $('status-pill');
   const ico = $('hero-ico');
   const st = S.phoneStatus || null;
   const connected = !!(S.on && S.connected);
+  $('hero-acts').hidden = !(S.on && !S.phones.length);
   if (!S.on) {
     $('hero-kicker').textContent = 'Bridge status';
     $('status-t').textContent = 'Bridge is off';
@@ -1090,15 +1120,17 @@ async function load() {
   $('act-screen-s').textContent = S.sharing ? 'Show the shared screen' : 'Start sharing on your phone first';
 
   const T = S.tailscale;
-  $('ts-switch').hidden = !T.installed; $('ts').checked = T.onDemand; $('ts-now').hidden = !T.onDemand || T.running;
-  $('ts-s').textContent = !T.installed ? 'Not installed. Only needed to reach this PC from anywhere, like mobile data'
-    : !T.onDemand ? 'Off: Tailscale runs all the time. On: it runs only while your phone is away from home, and stops when it’s back or you quit Phone Bridge Link'
+  $('ts-row').hidden = !T.installed;
+  $('ts').checked = T.onDemand;
+  $('ts-now').hidden = !T.onDemand || T.running;
+  $('ts-s').textContent = !T.onDemand ? 'Off: Tailscale runs all the time. On: it runs only while your phone is away from home, and stops when it’s back or you quit Phone Bridge Link'
     : T.running ? 'Running now: your phone is away (or just left)' : 'Stopped. Starts by itself when your phone leaves home';
 
   renderTransfers(S.transfers || [], $('home-transfers'), 4);
   renderTransfers(S.transfers || [], $('tx-list'), 0);
   phones();
   folders();
+  fitWindow(false);
 }
 
 function phones() {
@@ -1250,6 +1282,8 @@ async function pair() {
 }
 $('pair-btn').onclick = pair;
 $('apk-btn').onclick = showApk;
+$('hero-pair-btn').onclick = pair;
+$('hero-apk-btn').onclick = showApk;
 $('pair-dlg').addEventListener('close', () => clearInterval(pairTimer));
 
 async function showApk() {
@@ -1395,7 +1429,7 @@ if (window.chrome?.webview) {
   addEventListener('pointermove', e => { const h = hitEdge(e); document.documentElement.style.cursor = h ? cursors[h] : ''; }, true);
   addEventListener('pointerdown', e => { if (e.button !== 0) return; const h = hitEdge(e); if (h) { e.preventDefault(); e.stopImmediatePropagation(); post('ht:' + h); } }, true);
 } else if (!sessionStorage.sized) {
-  sessionStorage.sized = 1; try { resizeTo(Math.min(1180, screen.availWidth), Math.min(820, screen.availHeight)); } catch (e) {}
+  sessionStorage.sized = 1; try { resizeTo(Math.min(1120, screen.availWidth), Math.min(600, screen.availHeight)); } catch (e) {}
 }
 show();
 load();
