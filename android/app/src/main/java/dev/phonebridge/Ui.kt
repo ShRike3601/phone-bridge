@@ -54,26 +54,23 @@ fun Context.rounded(color: Int, radius: Int, strokeColor: Int = 0, strokeWidthDp
     if (strokeColor != 0) setStroke(maxOf(1, dp(strokeWidthDp)), strokeColor)
 }
 
-/** Layered Studio Slate screen backdrop: cool porcelain/slate base + subtle soft corner glow. */
+/** Flat matte backdrop: solid carbon/paper tone + subtle crisp 1px dot matrix (zero gradients). */
 fun Context.editorialBackdrop(): Drawable = object : Drawable() {
     private val base = col(R.color.bg)
-    private val glow = col(R.color.slot_files_bg)
-    private val glow2 = col(R.color.slot_clip_bg)
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col(R.color.grid_line) }
+    private val step = dp(20).toFloat()
 
     override fun draw(canvas: Canvas) {
         val b = bounds
         canvas.drawColor(base)
-        val w = b.width().toFloat()
-        val h = b.height().toFloat()
-        if (w > 0f && h > 0f) {
-            val p1 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = RadialGradient(w * 0.92f, h * 0.04f, maxOf(w, h) * 0.62f, glow, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        var y = b.top + step * 0.5f
+        while (y < b.bottom) {
+            var x = b.left + step * 0.5f
+            while (x < b.right) {
+                canvas.drawCircle(x, y, 1.5f, dotPaint)
+                x += step
             }
-            val p2 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = RadialGradient(w * 0.12f, h * 0.96f, maxOf(w, h) * 0.56f, glow2, Color.TRANSPARENT, Shader.TileMode.CLAMP)
-            }
-            canvas.drawRect(b, p1)
-            canvas.drawRect(b, p2)
+            y += step
         }
     }
 
@@ -83,48 +80,13 @@ fun Context.editorialBackdrop(): Drawable = object : Drawable() {
     override fun getOpacity() = PixelFormat.OPAQUE
 }
 
-/** Clean Studio Slate hero card surface: tinted hairline border + subtle top-right indigo aura. */
-fun Context.heroBackdrop(radius: Int = 22): Drawable = object : Drawable() {
-    private val r = dp(radius).toFloat()
-    private val bg = col(R.color.hero)
-    private val glow = col(R.color.hero_glow)
-    private val border = col(R.color.hero_line)
-    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        color = border
-        strokeWidth = maxOf(1f, dp(1).toFloat())
-    }
-
-    override fun draw(canvas: Canvas) {
-        val rect = android.graphics.RectF(bounds)
-        val path = android.graphics.Path().apply { addRoundRect(rect, r, r, android.graphics.Path.Direction.CW) }
-        val save = canvas.save()
-        canvas.clipPath(path)
-        canvas.drawColor(bg)
-        val w = rect.width()
-        val h = rect.height()
-        if (w > 0f && h > 0f) {
-            val aura = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = RadialGradient(w * 0.96f, h * 0.05f, maxOf(w, h) * 0.72f, glow, Color.TRANSPARENT, Shader.TileMode.CLAMP)
-            }
-            canvas.drawRect(rect, aura)
-        }
-        canvas.restoreToCount(save)
-        val inset = borderPaint.strokeWidth * 0.5f
-        rect.inset(inset, inset)
-        canvas.drawRoundRect(rect, r, r, borderPaint)
-    }
-
-    override fun setAlpha(alpha: Int) {}
-    override fun setColorFilter(cf: ColorFilter?) {}
-    @Deprecated("Deprecated in Java")
-    override fun getOpacity() = PixelFormat.TRANSLUCENT
-}
+/** Flat matte hero card surface: solid fill + crisp 1dp hairline border (zero gradients). */
+fun Context.heroBackdrop(radius: Int = 20): Drawable = rounded(col(R.color.hero), radius, strokeColor = col(R.color.hero_line))
 
 /** A background with the touch ripple; [shape] null = plain rectangle (rows inside a clipped card). */
 fun Context.pressable(shape: Drawable?): Drawable {
     val mask = shape ?: GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()) }
-    return RippleDrawable(ColorStateList.valueOf(0x244355E8), shape, mask)
+    return RippleDrawable(ColorStateList.valueOf(0x206DB5FF), shape, mask)
 }
 
 fun Context.label(s: CharSequence, sp: Float, color: Int = col(R.color.text), bold: Boolean = false, light: Boolean = false) = TextView(this).apply {

@@ -212,6 +212,8 @@ pub async fn serve_viewer() -> std::io::Result<()> {
             .route("/stream", get(stream))
             .route("/view264", get(page264))
             .route("/stream264", get(stream264))
+            .route("/cam", get(crate::cam::page))
+            .route("/cam.mjpeg", get(crate::cam::stream))
             .route("/send", post(crate::outbox::send_local))
             .route("/drop", post(crate::outbox::drop_file))
             .route("/ring", post(crate::outbox::ring))

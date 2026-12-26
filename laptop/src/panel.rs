@@ -39,6 +39,52 @@ pub fn routes() -> Router {
         .route("/api/phone/target", post(target))
         .route("/api/phone/rename", post(rename))
         .route("/api/phone/remove", post(remove))
+        .route("/api/phone/roots", get(crate::pfs::api_roots))
+        .route("/api/phone/list", post(crate::pfs::api_list))
+        .route("/api/phone/get", post(crate::pfs::api_get))
+        .route("/api/cam/control", post(|cmd: String| async move { crate::cam::control(cmd.trim()) }))
+        .route("/api/cam/open", post(|| async {
+            match crate::cam::obs_url() {
+                Some(u) => { crate::open_window(&u.replace("cam.mjpeg", "cam")); StatusCode::NO_CONTENT }
+                None => StatusCode::NOT_FOUND,
+            }
+        }))
+        .route("/api/cam/snapshot", post(|| async {
+            match crate::cam::save_snapshot() {
+                Ok(n) => Json(json!({ "saved": n })).into_response(),
+                Err(e) => (StatusCode::BAD_REQUEST, e).into_response(),
+            }
+        }))
+        .route("/api/mic/control", post(|cmd: String| async move {
+            match cmd.trim() {
+                "start" => { crate::outbox::push_event("mic start".into()); StatusCode::NO_CONTENT }
+                "stop" => { crate::outbox::push_event("mic stop".into()); StatusCode::NO_CONTENT }
+                _ => StatusCode::BAD_REQUEST,
+            }
+        }))
+        .route("/api/mic/monitor", post(|on: String| async move {
+            crate::mic::set_monitoring(on.trim() == "1");
+            StatusCode::NO_CONTENT
+        }))
+        .route("/api/mic/device", post(|id: String| async move {
+            if let Ok(n) = id.trim().parse::<i32>() {
+                crate::mic::set_device(n);
+                StatusCode::NO_CONTENT
+            } else {
+                StatusCode::BAD_REQUEST
+            }
+        }))
+        .route("/api/mic/record", post(|on: String| async move {
+            if on.trim() == "1" {
+                match crate::mic::start_recording(16000) {
+                    Ok(n) => Json(json!({ "recording": true, "name": n })).into_response(),
+                    Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+                }
+            } else {
+                let saved = crate::mic::stop_recording();
+                Json(json!({ "recording": false, "saved": saved })).into_response()
+            }
+        }))
         .route("/api/pair", post(pair))
         .route("/api/folders/add", post(add_folder))
         .route("/api/folders/readonly", post(set_folder_readonly))
@@ -106,6 +152,21 @@ async fn state() -> Json<serde_json::Value> {
         "phones": phones,
         "roots": roots,
         "transfers": crate::transfers::list(),
+        "cam": {
+            "active": crate::cam::active(),
+            "front": crate::cam::is_front(),
+            "torch": crate::cam::is_torch(),
+            "obsUrl": crate::cam::obs_url(),
+        },
+        "mic": {
+            "active": crate::mic::active(),
+            "level": crate::mic::level(),
+            "monitoring": crate::mic::monitoring(),
+            "recording": crate::mic::recording(),
+            "selected": crate::mic::selected_device(),
+            "hasVirtualCable": crate::mic::has_virtual_cable(),
+            "devices": crate::mic::list_devices(),
+        },
         "version": env!("CARGO_PKG_VERSION"),
     }))
 }

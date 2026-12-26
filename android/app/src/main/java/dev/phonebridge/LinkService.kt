@@ -134,6 +134,13 @@ class LinkService : Service() {
                     if (hits >= Links.UPGRADE_AFTER) throw IOException("better link")
                 }
                 if (l == "ring") Ring.start(applicationContext)
+                if (l.startsWith("pfs ")) PhoneShare.handleCommand(applicationContext, api, host, l)
+                if (l == "cam start") runCatching { CamService.start(applicationContext) }
+                if (l == "cam stop") runCatching { CamService.stop(applicationContext) }
+                if (l == "cam flip") runCatching { CamService.command(applicationContext, "flip") }
+                if (l == "cam torch") runCatching { CamService.command(applicationContext, "torch") }
+                if (l == "mic start") runCatching { MicService.start(applicationContext) }
+                if (l == "mic stop") runCatching { MicService.stop(applicationContext) }
                 if (l.startsWith("file ")) {
                     val (id, name, _) = l.removePrefix("file ").split('\t')
                     try { receive(api, host, id, name) } catch (e: IOException) {

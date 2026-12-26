@@ -11,20 +11,17 @@
 
   :root {
     --bar: 52px;
-    --bg: #0E131B;
-    --deck: #151C27;
-    --line: rgba(237, 242, 250, 0.12);
-    --ink: #EDF2FA;
-    --sub: #92A0B5;
-    --accent: #6D7CFF;
+    --bg: #0D0D0D;
+    --deck: #161616;
+    --line: #292929;
+    --ink: #FFFFFF;
+    --sub: #94949B;
+    --accent: #FF5DE7;
   }
   body {
     margin: 0;
     background-color: var(--bg);
-    background-image:
-      radial-gradient(560px 360px at 50% 44%, rgba(109, 124, 255, 0.13), transparent 68%),
-      radial-gradient(rgba(237, 242, 250, 0.06) 1px, transparent 1px);
-    background-size: auto, 22px 22px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='1' cy='1' r='1' fill='%23212121'/%3E%3C/svg%3E");
     height: 100vh;
     display: flex;
     flex-direction: column;
@@ -41,7 +38,7 @@
     padding: 24px 32px;
     border-radius: 18px;
     border: 1px solid var(--line);
-    background: rgba(21, 28, 39, 0.88);
+    background: #161616;
     color: var(--ink);
   }
   #msg::before {
@@ -74,8 +71,8 @@
     cursor: pointer;
     transition: background .14s ease, color .14s ease;
   }
-  #bar button:hover { background: rgba(109, 124, 255, 0.16); color: var(--accent) }
-  #bar button:active { background: rgba(109, 124, 255, 0.26) }
+  #bar button:hover { background: #291326; color: var(--accent) }
+  #bar button:active { background: #3A1935 }
   #bar svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round }
   #bar .sep { width: 1px; height: 20px; background: var(--line) }
   :fullscreen { --bar: 0px } :fullscreen #bar { display: none } :fullscreen body { background: #000 }

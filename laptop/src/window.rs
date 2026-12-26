@@ -86,7 +86,7 @@ fn run(initial_url: String) -> Result<(), String> {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let inst = GetModuleHandleW(None).map_err(|e| e.to_string())?.into();
         let class = w!("PhoneBridgeLinkPanel");
-        let bg = CreateSolidBrush(COLORREF(0x001B_130E));
+        let bg = CreateSolidBrush(COLORREF(0x000D_0D0D));
         let wc = WNDCLASSW {
             style: CS_HREDRAW | CS_VREDRAW,
             lpfnWndProc: Some(wndproc),
@@ -103,8 +103,8 @@ fn run(initial_url: String) -> Result<(), String> {
         let _ = SystemParametersInfoW(SPI_GETWORKAREA, 0, Some(&mut wa as *mut _ as _), Default::default());
         let wa_w = wa.right - wa.left;
         let wa_h = wa.bottom - wa.top;
-        let w = (1120 * dpi / 96).min(wa_w * 92 / 100);
-        let h = (600 * dpi / 96).min(wa_h * 90 / 100);
+        let w = (1060 * dpi / 96).min(wa_w * 92 / 100);
+        let h = (580 * dpi / 96).min(wa_h * 90 / 100);
         let x = wa.left + ((wa_w - w) / 2).max(0);
         let y = wa.top + ((wa_h - h) / 2).max(0);
 
@@ -271,37 +271,40 @@ unsafe fn handle_cmd(hwnd: HWND, cmd: &str) {
         }
         s if s.starts_with("fit:") => {
             if !IsZoomed(hwnd).as_bool() {
-                if let Ok(css_h) = s[4..].parse::<f64>() {
+                let rest = &s[4..];
+                let (want_w_css, want_h_css) = match rest.split_once(':') {
+                    Some((ws, hs)) => (ws.parse::<f64>().ok(), hs.parse::<f64>().ok()),
+                    None => (None, rest.parse::<f64>().ok()),
+                };
+                if let Some(css_h) = want_h_css {
                     let dpi = GetDpiForWindow(hwnd).max(96) as i32;
                     let mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
                     let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
-                    let (wa_top, wa_bot) = if GetMonitorInfoW(mon, &mut mi).as_bool() {
-                        (mi.rcWork.top, mi.rcWork.bottom)
+                    let (wa_l, wa_t, wa_r, wa_b) = if GetMonitorInfoW(mon, &mut mi).as_bool() {
+                        (mi.rcWork.left, mi.rcWork.top, mi.rcWork.right, mi.rcWork.bottom)
                     } else {
-                        (0, 1080)
+                        (0, 0, 1920, 1080)
                     };
-                    let wa_h = wa_bot - wa_top;
-                    let min_h = 420 * dpi / 96;
-                    let max_h = wa_h * 88 / 100;
-                    let want_h = ((css_h.ceil() as i32) * dpi / 96).clamp(min_h, max_h);
+                    let wa_w = wa_r - wa_l;
+                    let wa_h = wa_b - wa_t;
                     let mut rc = RECT::default();
                     if GetWindowRect(hwnd, &mut rc).is_ok() {
+                        let cur_w = rc.right - rc.left;
                         let cur_h = rc.bottom - rc.top;
-                        if (cur_h - want_h).abs() > 14 {
-                            let new_y = if rc.top + want_h > wa_bot {
-                                (wa_bot - want_h).max(wa_top)
+                        let want_w = want_w_css
+                            .map(|cw| ((cw.ceil() as i32) * dpi / 96).clamp(660 * dpi / 96, wa_w * 92 / 100))
+                            .unwrap_or(cur_w);
+                        let want_h = ((css_h.ceil() as i32) * dpi / 96).clamp(420 * dpi / 96, wa_h * 88 / 100);
+                        if (cur_w - want_w).abs() > 14 || (cur_h - want_h).abs() > 14 {
+                            // Keep center stable horizontally when width changes between pages.
+                            let cx = (rc.left + rc.right) / 2;
+                            let new_x = (cx - want_w / 2).clamp(wa_l, (wa_r - want_w).max(wa_l));
+                            let new_y = if rc.top + want_h > wa_b {
+                                (wa_b - want_h).max(wa_t)
                             } else {
                                 rc.top
                             };
-                            let _ = SetWindowPos(
-                                hwnd,
-                                None,
-                                rc.left,
-                                new_y,
-                                rc.right - rc.left,
-                                want_h,
-                                SWP_NOZORDER | SWP_NOACTIVATE,
-                            );
+                            let _ = SetWindowPos(hwnd, None, new_x, new_y, want_w, want_h, SWP_NOZORDER | SWP_NOACTIVATE);
                         }
                     }
                 }
@@ -336,7 +339,7 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
         WM_GETMINMAXINFO => {
             let mm = &mut *(l.0 as *mut MINMAXINFO);
             let dpi = GetDpiForSystem().max(96) as i32;
-            mm.ptMinTrackSize = POINT { x: 760 * dpi / 96, y: 420 * dpi / 96 };
+            mm.ptMinTrackSize = POINT { x: 660 * dpi / 96, y: 420 * dpi / 96 };
             LRESULT(0)
         }
         WM_SIZE => {

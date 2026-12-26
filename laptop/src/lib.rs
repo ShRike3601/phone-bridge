@@ -28,10 +28,13 @@ use tower::ServiceExt;
 pub const SERVICE_TYPE: &str = "_phonebridge._tcp.local.";
 pub const PAIR_SECONDS: u64 = 300;
 
+pub mod cam;
 mod desk;
+pub mod mic;
 mod notes;
 mod outbox;
 mod panel;
+pub mod pfs;
 pub mod tailscale;
 pub mod transfers;
 pub use outbox::{ring_phone, send_from_explorer};
@@ -582,6 +585,11 @@ pub async fn serve() -> Result<(), String> {
         .route("/thumb", get(thumb))
         .route("/screen", post(screen::upload))
         .route("/screen264", post(screen::upload264))
+        .route("/cam", post(cam::upload))
+        .route("/mic", post(mic::upload))
+        .route("/pfs/reply", post(pfs::reply))
+        .route("/pfs/error", post(pfs::error))
+        .route("/pfs/file", post(pfs::file_reply))
         .route("/events", get(outbox::events))
         .route("/outbox", get(outbox::take))
         .route("/outbox/done", post(outbox::done))

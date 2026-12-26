@@ -230,6 +230,14 @@ pub async fn ring() -> StatusCode {
     if state().1.send("ring".into()).is_ok() { StatusCode::NO_CONTENT } else { StatusCode::NOT_FOUND }
 }
 
+pub fn push_event(line: String) {
+    let _ = state().1.send(line);
+}
+
+pub fn has_listener() -> bool {
+    state().1.receiver_count() > 0
+}
+
 /// Client side, run by Explorer: hands the paths to the running daemon.
 pub fn send_from_explorer(paths: &[String]) -> Result<(), String> {
     post_local("send", &paths.join("\n"))

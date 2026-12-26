@@ -28,6 +28,20 @@ fun MainActivity.settingsView(): View {
                 else "Turned on when your PC is out of reach at home, off when you're back",
                 end = switch(Tailscale.auto(this))) { prefs.edit().putBoolean("ts_auto", !Tailscale.auto(this)).apply(); if (!Tailscale.auto(this)) Tailscale.home(this); go("settings") },
         )
+        val shared = PhoneShare.listTrees(this)
+        val shareRows = mutableListOf<View>()
+        shared.forEach { (uriStr, label) ->
+            shareRows.add(row(label, "Shared with PC · tap to remove", col(R.color.text)) {
+                AlertDialog.Builder(this)
+                    .setMessage("Stop sharing \"$label\" with your PC?")
+                    .setPositiveButton("Remove") { _, _ -> PhoneShare.removeTree(this, uriStr); go("settings") }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            })
+        }
+        shareRows.add(row("Add folder to share with PC", "Pick a folder like DCIM or Downloads", col(R.color.slot_files)) { pickShareFolder() })
+        section("Folders shared with PC", *shareRows.toTypedArray())
+
         section("Privacy",
             row("Fingerprint lock", "Unlock needed after a minute away", end = switch(prefs.getBoolean("lock", false))) { toggleLock() },
         )

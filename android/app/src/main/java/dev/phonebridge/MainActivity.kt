@@ -241,6 +241,21 @@ class MainActivity : Activity() {
             }
             return
         }
+        if (req == reqPickFolder) {
+            val u = data?.data ?: return
+            val label = PhoneShare.addTree(this, u)
+            toast("Shared \"$label\" with your PC")
+            go("settings")
+            return
+        }
+        if (req == reqSendFiles) {
+            if (res != RESULT_OK || data == null) return
+            val uris = mutableListOf<Uri>()
+            data.data?.let { uris.add(it) }
+            data.clipData?.let { cd -> for (i in 0 until cd.itemCount) cd.getItemAt(i).uri?.let { uris.add(it) } }
+            if (uris.isNotEmpty()) sendNow(uris.distinct(), null)
+            return
+        }
         IntentIntegrator.parseActivityResult(req, res, data)?.contents?.let { pair(Uri.parse(it)) }
     }
 
@@ -497,6 +512,51 @@ class MainActivity : Activity() {
     }
 
     private val reqShare = 7
+    private val reqPickFolder = 14
+    private val reqSendFiles = 15
+    private val reqCamPerm = 16
+    private val reqMicPerm = 17
+
+    internal fun pickShareFolder() {
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), reqPickFolder)
+    }
+
+    internal fun pickFilesToSend() {
+        if (!paired() || !on()) { toast("Pair and turn the bridge on first"); return }
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), reqSendFiles)
+    }
+
+    internal fun toggleCam() {
+        if (CamService.active) {
+            CamService.stop(this)
+            ui.postDelayed({ redrawHome() }, 400)
+            return
+        }
+        if (!on()) { toast("Turn the bridge on first"); return }
+        if (checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.CAMERA), reqCamPerm)
+        } else {
+            CamService.start(this)
+            toast("Phone camera streaming to PC")
+            ui.postDelayed({ redrawHome() }, 400)
+        }
+    }
+
+    internal fun toggleMic() {
+        if (MicService.active) {
+            MicService.stop(this)
+            ui.postDelayed({ redrawHome() }, 400)
+            return
+        }
+        if (!on()) { toast("Turn the bridge on first"); return }
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), reqMicPerm)
+        } else {
+            MicService.start(this)
+            toast("Phone mic streaming to PC")
+            ui.postDelayed({ redrawHome() }, 400)
+        }
+    }
 
     /** Android shows its own consent prompt; nothing is captured unless the user accepts it. */
     /** Ask for the notification permission first (the Stop button lives there), then the capture consent. */
@@ -512,6 +572,12 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(req: Int, perms: Array<out String>, res: IntArray) {
         if (req == 8) askCapture()
         if (req == 9) LinkService.start(this) // re-post the notification now that it may show
+        if (req == reqCamPerm && res.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            CamService.start(this); ui.postDelayed({ redrawHome() }, 400)
+        }
+        if (req == reqMicPerm && res.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            MicService.start(this); ui.postDelayed({ redrawHome() }, 400)
+        }
     }
 
     /** Runs [work] off the UI thread, then [done] on it. Any error drops the cached host so the next try rediscovers. */
