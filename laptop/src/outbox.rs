@@ -106,8 +106,9 @@ pub async fn events(Extension(who): Extension<crate::Caller>, ConnectInfo(peer):
     let (offers, tx) = state();
     // Other paired phones keep the stream (link keep-alive) but get no offers.
     let mine = crate::send_target().as_deref() == Some(&who.0);
-    // The tray shows this phone as connected for as long as the stream lives.
-    let online = mine.then(|| {
+    // Show connected for the primary phone, or any paired phone if no primary stream is currently active.
+    let show_online = mine || crate::tray::status().is_none();
+    let online = show_online.then(|| {
         let name = crate::device_display_name(&who.0);
         crate::tray::online(&name, peer.ip())
     });

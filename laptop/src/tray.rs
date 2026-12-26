@@ -32,8 +32,19 @@ const NIN_KEYSELECT: u32 = NIN_SELECT | 1;
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
 static ICON: AtomicIsize = AtomicIsize::new(0);
 static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
-/// (connection number, "<phone> connected over <link>") of the phone that gets "Send to my phone".
+/// (connection number, "<phone> connected over <link>") of the connected phone.
 static STATUS: Mutex<(u64, Option<String>)> = Mutex::new((0, None));
+/// Fallback recent activity from any authenticated phone request (`GET /info`, `POST /status`, etc.)
+/// so the PC immediately shows connected even if `/events` is reconnecting.
+static LAST_SEEN: Mutex<Option<(String, String, &'static str, std::time::Instant)>> = Mutex::new(None);
+
+pub fn touch(token_hash: &str, name: &str, peer: IpAddr) {
+    let kind = link_kind(peer);
+    *LAST_SEEN.lock().unwrap() = Some((token_hash.to_string(), name.to_string(), kind, std::time::Instant::now()));
+    if STATUS.lock().unwrap().1.is_none() {
+        refresh();
+    }
+}
 
 /// How the phone reached us, from its address (see `_shared/protocol.md`, Links).
 pub fn link_kind(ip: IpAddr) -> &'static str {
@@ -93,19 +104,47 @@ pub fn refresh() {
     }
 }
 
-/// "<phone> connected over <link>" while the phone that gets files is connected (the window shows it).
+/// "<phone> connected over <link>" while the phone is connected (via `/events` stream, or recent authenticated activity within 35 s).
 pub fn status() -> Option<String> {
-    STATUS.lock().unwrap().1.clone()
+    if let Some(s) = STATUS.lock().unwrap().1.clone() {
+        return Some(s);
+    }
+    let seen = LAST_SEEN.lock().unwrap();
+    if let Some((_, name, kind, at)) = seen.as_ref() {
+        if at.elapsed() < std::time::Duration::from_secs(35) {
+            return Some(format!("{name} connected over {kind}"));
+        }
+    }
+    None
+}
+
+pub fn last_seen_hash() -> Option<String> {
+    let seen = LAST_SEEN.lock().unwrap();
+    seen.as_ref()
+        .filter(|(_, _, _, at)| at.elapsed() < std::time::Duration::from_secs(35))
+        .map(|(h, _, _, _)| h.clone())
+}
+
+pub fn clear_if_paused() {
+    *LAST_SEEN.lock().unwrap() = None;
+    refresh();
 }
 
 pub fn rename_if_online(new_name: &str) {
-    let mut s = STATUS.lock().unwrap();
-    if let Some(cur) = s.1.as_mut() {
-        if let Some((_, link)) = cur.split_once(" connected over ") {
-            *cur = format!("{new_name} connected over {link}");
+    {
+        let mut s = STATUS.lock().unwrap();
+        if let Some(cur) = s.1.as_mut() {
+            if let Some((_, link)) = cur.split_once(" connected over ") {
+                *cur = format!("{new_name} connected over {link}");
+            }
         }
     }
-    drop(s);
+    {
+        let mut seen = LAST_SEEN.lock().unwrap();
+        if let Some(entry) = seen.as_mut() {
+            entry.1 = new_name.to_string();
+        }
+    }
     refresh();
 }
 
@@ -131,7 +170,7 @@ fn tip() -> String {
     if *paused().borrow() {
         return "Phone Bridge Link · off".into();
     }
-    match &STATUS.lock().unwrap().1 {
+    match &status() {
         Some(s) => format!("Phone Bridge Link · {s}"),
         None => "Phone Bridge Link · phone not connected".into(),
     }

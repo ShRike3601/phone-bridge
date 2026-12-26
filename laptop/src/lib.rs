@@ -644,7 +644,10 @@ async fn auth(mut req: Request, next: Next) -> Result<Response, StatusCode> {
         .ok_or(StatusCode::UNAUTHORIZED)?;
     let h = hash(tok);
     // Read on every request so `phone-bridge revoke` takes effect without a restart.
-    if load_devices().iter().any(|d| eq_ct(&d.token_hash, &h)) {
+    if let Some(dev) = load_devices().into_iter().find(|d| eq_ct(&d.token_hash, &h)) {
+        if let Some(peer) = req.extensions().get::<axum::extract::ConnectInfo<std::net::SocketAddr>>() {
+            tray::touch(&h, dev.display_name(), peer.0.ip());
+        }
         req.extensions_mut().insert(Caller(h));
         Ok(next.run(req).await)
     } else {

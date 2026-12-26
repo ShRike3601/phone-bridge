@@ -325,6 +325,8 @@ class MainActivity : Activity() {
                     ed.apply()
                 }
                 DeviceStatus.push(this, api(), h)
+                // Also nudge LinkService out of any retry backoff so `/events` opens immediately on the PC.
+                runCatching { startForegroundService(Intent(this, LinkService::class.java).setAction("retry")) }
             }
             runOnUiThread {
                 r.exceptionOrNull()?.let { e -> host = null; lastError = e.message ?: "$e" }

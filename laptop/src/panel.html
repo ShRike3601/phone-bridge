@@ -391,7 +391,10 @@
   <section class="page" id="home">
     <div class="page-head">
       <div><div class="eyebrow"><span class="dot mint"></span>Direct Device Bridge</div><h1>Home</h1></div>
-      <div class="power-pill"><span id="bridge-lbl">Bridge On</span><label class="switch"><input type="checkbox" id="bridge"><span></span></label></div>
+      <div class="btn-row" style="align-items:center">
+        <button class="btn sm" id="home-refresh" title="Refresh connection status"><svg viewBox="0 0 20 20"><path d="M16 10a6 6 0 1 1-1.8-4.2L16 7.5M16 3v4.5h-4.5"/></svg>Refresh</button>
+        <div class="power-pill"><span id="bridge-lbl">Bridge On</span><label class="switch"><input type="checkbox" id="bridge"><span></span></label></div>
+      </div>
     </div>
     <div class="update-banner" id="upd-banner" hidden>
       <div style="flex:1;min-width:0"><strong id="upd-title">Android app update available</strong> — <span id="upd-sub">Core features still work; update your phone app for Phone files thumbnails, previews, and Camera &amp; Mic.</span></div>
@@ -1486,6 +1489,7 @@ async function send(files) {
 $('pair-btn').onclick = pair; $('apk-btn').onclick = showApk; $('hero-pair-btn').onclick = pair; $('hero-apk-btn').onclick = showApk;
 $('pair-dlg').addEventListener('close', () => clearInterval(pairTimer));
 $('act-send').onclick = () => $('files').click(); $('tx-send').onclick = () => $('files').click(); $('drop-inline').onclick = () => $('files').click();
+$('home-refresh').onclick = async () => { await load(); toast('Status refreshed'); };
 $('act-pfs').onclick = () => { location.hash = '#phone-files'; };
 $('files').onchange = e => { send(e.target.files); e.target.value = ''; };
 $('act-screen').onclick = () => { if (S?.sharing) api('view', '').catch(() => toast('No screen share')); };

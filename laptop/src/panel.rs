@@ -143,7 +143,10 @@ async fn state() -> Json<serde_json::Value> {
         Some((n, l)) => (Some(n.to_string()), Some(l.to_string())),
         None => (None, None),
     };
-    let phone_status = target.as_deref().and_then(crate::phone_status);
+    let phone_status = target
+        .as_deref()
+        .and_then(crate::phone_status)
+        .or_else(|| crate::tray::last_seen_hash().as_deref().and_then(crate::phone_status));
     let android_outdated = connected.is_some()
         && phone_status
             .as_ref()
@@ -194,6 +197,9 @@ fn set_bridge(on: bool) -> StatusCode {
     crate::paused().send_replace(!on);
     crate::tailscale::apply();
     crate::wifidirect::sync_pause();
+    if !on {
+        crate::tray::clear_if_paused();
+    }
     crate::log(if on { "turned on from the window" } else { "turned off from the window" });
     crate::tray::refresh();
     StatusCode::NO_CONTENT
