@@ -847,14 +847,19 @@ struct UploadQ {
 
 /// "Send to laptop": the body is the raw file. Written to a temp file first, so a dropped
 /// connection never leaves a half file under the real name.
-async fn upload(axum::Extension(who): axum::Extension<Caller>, Query(q): Query<UploadQ>, body: Body) -> Result<Json<serde_json::Value>, StatusCode> {
+async fn upload(axum::Extension(who): axum::Extension<Caller>, headers: axum::http::HeaderMap, Query(q): Query<UploadQ>, body: Body) -> Result<Json<serde_json::Value>, StatusCode> {
     use futures_util::StreamExt;
     use tokio::io::AsyncWriteExt;
     if !valid_name(&q.name) {
         return Err(StatusCode::BAD_REQUEST);
     }
+    let total = headers
+        .get(axum::http::header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(0);
     let phone = device_display_name(&who.0);
-    let tid = transfers::start("down", &q.name, 0, &phone, "active");
+    let tid = transfers::start("down", &q.name, total, &phone, "active");
     let dir = inbox();
     if fs::create_dir_all(&dir).is_err() {
         transfers::finish(tid, 0, false);
@@ -871,15 +876,23 @@ async fn upload(axum::Extension(who): axum::Extension<Caller>, Query(q): Query<U
     let mut s = body.into_data_stream();
     let mut ok = true;
     let mut written: u64 = 0;
+    let mut last_tick = std::time::Instant::now();
     while let Some(chunk) = s.next().await {
         match chunk {
-            Ok(b) if f.write_all(&b).await.is_ok() => written += b.len() as u64,
+            Ok(b) if f.write_all(&b).await.is_ok() => {
+                written += b.len() as u64;
+                if last_tick.elapsed() >= std::time::Duration::from_millis(80) {
+                    transfers::progress(tid, written, total);
+                    last_tick = std::time::Instant::now();
+                }
+            }
             _ => {
                 ok = false;
                 break;
             }
         }
     }
+    transfers::progress(tid, written, total);
     ok &= f.flush().await.is_ok();
     drop(f);
     if !ok {

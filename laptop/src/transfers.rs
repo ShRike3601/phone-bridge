@@ -1,4 +1,4 @@
-//! In-memory recent transfer log for the UI (`Transfers` page and Home bento card).
+//! In-memory recent transfer log + live progress telemetry for the Windows-style transfer dialog.
 //! Strictly kept in RAM: filenames are never written to disk or `daemon.log` (see `_shared/rules.md`).
 
 use std::{
@@ -7,6 +7,7 @@ use std::{
         atomic::{AtomicU64, Ordering},
         Mutex, OnceLock,
     },
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 use serde::Serialize;
@@ -23,10 +24,24 @@ pub struct Transfer {
     pub dir: &'static str,
     pub name: String,
     pub size: u64,
+    pub done_bytes: u64,
+    pub speed_bps: u64,
+    pub eta_secs: Option<u64>,
     pub at: u64,
+    pub started_ms: u64,
     /// `"queued"` | `"active"` | `"done"` | `"failed"`
     pub status: &'static str,
     pub phone: String,
+    /// Hidden from the Transfers history list (e.g. temporary preview/open downloads).
+    #[serde(skip)]
+    pub ephemeral: bool,
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 fn log_buf() -> &'static Mutex<VecDeque<Transfer>> {
@@ -47,6 +62,10 @@ fn push(t: Transfer) -> u64 {
 }
 
 pub fn start(dir: &'static str, name: &str, size: u64, phone: &str, status: &'static str) -> u64 {
+    start_ex(dir, name, size, phone, status, false)
+}
+
+pub fn start_ex(dir: &'static str, name: &str, size: u64, phone: &str, status: &'static str, ephemeral: bool) -> u64 {
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
     push(Transfer {
         id,
@@ -54,9 +73,14 @@ pub fn start(dir: &'static str, name: &str, size: u64, phone: &str, status: &'st
         dir,
         name: name.to_string(),
         size,
+        done_bytes: 0,
+        speed_bps: 0,
+        eta_secs: None,
         at: crate::now(),
+        started_ms: now_ms(),
         status,
         phone: phone.to_string(),
+        ephemeral,
     })
 }
 
@@ -68,16 +92,43 @@ pub fn start_offer(offer_id: &str, name: &str, size: u64, phone: &str) -> u64 {
         dir: "up",
         name: name.to_string(),
         size,
+        done_bytes: 0,
+        speed_bps: 0,
+        eta_secs: None,
         at: crate::now(),
+        started_ms: now_ms(),
         status: "queued",
         phone: phone.to_string(),
+        ephemeral: false,
     })
+}
+
+pub fn progress(id: u64, done_bytes: u64, total: u64) {
+    let mut b = log_buf().lock().unwrap();
+    if let Some(t) = b.iter_mut().find(|x| x.id == id) {
+        t.done_bytes = done_bytes;
+        if total > 0 {
+            t.size = total;
+        }
+        let elapsed_s = (now_ms().saturating_sub(t.started_ms) as f64 / 1000.0).max(0.05);
+        let speed = (done_bytes as f64 / elapsed_s) as u64;
+        t.speed_bps = speed;
+        t.eta_secs = if t.size > done_bytes && speed > 0 {
+            Some(((t.size - done_bytes) as f64 / speed as f64).ceil() as u64)
+        } else if t.size > 0 && done_bytes >= t.size {
+            Some(0)
+        } else {
+            None
+        };
+    }
 }
 
 pub fn finish(id: u64, size: u64, ok: bool) {
     let mut b = log_buf().lock().unwrap();
     if let Some(t) = b.iter_mut().find(|x| x.id == id) {
-        t.size = size;
+        t.size = size.max(t.size);
+        t.done_bytes = if ok { t.size } else { t.done_bytes };
+        t.eta_secs = Some(0);
         t.status = if ok { "done" } else { "failed" };
         t.at = crate::now();
     }
@@ -87,14 +138,29 @@ pub fn mark_offer(offer_id: &str, status: &'static str) {
     let mut b = log_buf().lock().unwrap();
     if let Some(t) = b.iter_mut().find(|x| x.offer_id.as_deref() == Some(offer_id)) {
         t.status = status;
+        if status == "active" {
+            t.started_ms = now_ms();
+        }
         if status == "done" {
+            t.done_bytes = t.size;
+            t.eta_secs = Some(0);
             t.at = crate::now();
         }
     }
 }
 
 pub fn list() -> Vec<Transfer> {
-    log_buf().lock().unwrap().iter().cloned().collect()
+    log_buf().lock().unwrap().iter().filter(|t| !t.ephemeral).cloned().collect()
+}
+
+pub fn active_list() -> Vec<Transfer> {
+    log_buf()
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|t| t.status == "active")
+        .cloned()
+        .collect()
 }
 
 #[cfg(test)]
@@ -106,7 +172,9 @@ mod tests {
         let up = start_offer("offer-test-1", "doc.pdf", 1234, "My Phone");
         mark_offer("offer-test-1", "active");
         mark_offer("offer-test-1", "done");
-        let dn = start("down", "pic.jpg", 0, "My Phone", "active");
+        let dn = start("down", "pic.jpg", 4321, "My Phone", "active");
+        progress(dn, 2000, 4321);
+        assert!(active_list().iter().any(|t| t.id == dn && t.done_bytes == 2000));
         finish(dn, 4321, true);
         let items = list();
         let u = items.iter().find(|t| t.id == up).unwrap();

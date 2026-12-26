@@ -193,7 +193,8 @@ pub async fn file_reply(Extension(who): Extension<crate::Caller>, Query(q): Quer
         return StatusCode::BAD_REQUEST;
     }
     let phone = crate::device_display_name(&who.0);
-    let tid = crate::transfers::start("down", &clean, 0, &phone, "active");
+    let expected = expected_size(&q.id);
+    let tid = crate::transfers::start("down", &clean, expected, &phone, "active");
     let dir = crate::inbox();
     if fs::create_dir_all(&dir).is_err() {
         crate::transfers::finish(tid, 0, false);
@@ -203,7 +204,7 @@ pub async fn file_reply(Extension(who): Extension<crate::Caller>, Query(q): Quer
         return StatusCode::INTERNAL_SERVER_ERROR;
     }
     let part = dir.join(format!(".incoming-{}.part", &crate::random_token()[..10]));
-    let written = match stream_to_file(&part, body).await {
+    let written = match stream_to_file(&part, body, Some((tid, expected))).await {
         Ok(n) => n,
         Err(e) => {
             let _ = fs::remove_file(&part);
@@ -230,8 +231,17 @@ pub async fn file_reply(Extension(who): Extension<crate::Caller>, Query(q): Quer
     StatusCode::NO_CONTENT
 }
 
+fn expected_sizes() -> &'static Mutex<HashMap<String, u64>> {
+    static M: OnceLock<Mutex<HashMap<String, u64>>> = OnceLock::new();
+    M.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn expected_size(id: &str) -> u64 {
+    expected_sizes().lock().unwrap().remove(id).unwrap_or(0)
+}
+
 /// Phone → PC: streams a requested file into the temporary preview cache (no Downloads clutter, no toast).
-pub async fn raw_reply(Query(q): Query<FileQ>, body: Body) -> StatusCode {
+pub async fn raw_reply(Extension(who): Extension<crate::Caller>, Query(q): Query<FileQ>, body: Body) -> StatusCode {
     let clean = clean_filename(&q.name);
     if !crate::valid_name(&clean) || is_blocked(&clean) {
         if let Some(tx) = pending_raw().lock().unwrap().remove(&q.id) {
@@ -243,18 +253,23 @@ pub async fn raw_reply(Query(q): Query<FileQ>, body: Body) -> StatusCode {
     if fs::create_dir_all(&dir).is_err() {
         return StatusCode::INTERNAL_SERVER_ERROR;
     }
+    let phone = crate::device_display_name(&who.0);
+    let expected = expected_size(&q.id);
+    let tid = crate::transfers::start_ex("down", &clean, expected, &phone, "active", true);
     let token = crate::random_token()[..16].to_string();
     let path = dir.join(format!("{token}-{clean}"));
-    let written = match stream_to_file(&path, body).await {
+    let written = match stream_to_file(&path, body, Some((tid, expected))).await {
         Ok(n) => n,
         Err(e) => {
             let _ = fs::remove_file(&path);
+            crate::transfers::finish(tid, 0, false);
             if let Some(tx) = pending_raw().lock().unwrap().remove(&q.id) {
                 let _ = tx.send(Err(e));
             }
             return StatusCode::BAD_REQUEST;
         }
     };
+    crate::transfers::finish(tid, written, true);
     preview_files().lock().unwrap().insert(token.clone(), (path.clone(), clean, written));
     if let Some(tx) = pending_raw().lock().unwrap().remove(&q.id) {
         let _ = tx.send(Ok((token, path, written)));
@@ -262,15 +277,27 @@ pub async fn raw_reply(Query(q): Query<FileQ>, body: Body) -> StatusCode {
     StatusCode::NO_CONTENT
 }
 
-async fn stream_to_file(path: &PathBuf, body: Body) -> Result<u64, String> {
+async fn stream_to_file(path: &PathBuf, body: Body, track: Option<(u64, u64)>) -> Result<u64, String> {
     let mut f = tokio::fs::File::create(path).await.map_err(|_| "Could not write temp file".to_string())?;
     let mut s = body.into_data_stream();
     let mut written: u64 = 0;
+    let mut last_tick = std::time::Instant::now();
     while let Some(chunk) = s.next().await {
         match chunk {
-            Ok(b) if f.write_all(&b).await.is_ok() => written += b.len() as u64,
+            Ok(b) if f.write_all(&b).await.is_ok() => {
+                written += b.len() as u64;
+                if let Some((tid, total)) = track {
+                    if last_tick.elapsed() >= Duration::from_millis(80) {
+                        crate::transfers::progress(tid, written, total);
+                        last_tick = std::time::Instant::now();
+                    }
+                }
+            }
             _ => return Err("Transfer interrupted".into()),
         }
+    }
+    if let Some((tid, total)) = track {
+        crate::transfers::progress(tid, written, total);
     }
     f.flush().await.map_err(|_| "Flush failed".to_string())?;
     Ok(written)
@@ -338,6 +365,8 @@ pub struct GetReq {
     pub tree: String,
     pub doc: String,
     pub name: String,
+    #[serde(default)]
+    pub size: u64,
 }
 
 /// Asks the connected phone to save one file into `Downloads\Phone Bridge` (`POST /api/phone/get`).
@@ -347,16 +376,20 @@ pub async fn api_get(Json(r): Json<GetReq>) -> Response {
     }
     let id = crate::random_token()[..12].to_string();
     let (tx, rx) = oneshot::channel();
+    if r.size > 0 {
+        expected_sizes().lock().unwrap().insert(id.clone(), r.size);
+    }
     pending_file().lock().unwrap().insert(id.clone(), tx);
     let tree = r.tree.replace(['\t', '\r', '\n'], "");
     let doc = r.doc.replace(['\t', '\r', '\n'], "");
     let name = r.name.replace(['\t', '\r', '\n'], "");
     crate::outbox::push_event(format!("pfs {id}\tget\t{tree}\t{doc}\t{name}"));
-    match tokio::time::timeout(Duration::from_secs(120), rx).await {
+    match tokio::time::timeout(Duration::from_secs(300), rx).await {
         Ok(Ok(Ok(v))) => Json(v).into_response(),
         Ok(Ok(Err(e))) => (StatusCode::BAD_GATEWAY, e).into_response(),
         _ => {
             pending_file().lock().unwrap().remove(&id);
+            expected_sizes().lock().unwrap().remove(&id);
             (StatusCode::GATEWAY_TIMEOUT, "Timed out waiting for file from phone").into_response()
         }
     }
@@ -441,12 +474,15 @@ pub async fn api_preview(Json(r): Json<GetReq>) -> Response {
     }
     let id = crate::random_token()[..12].to_string();
     let (tx, rx) = oneshot::channel();
+    if r.size > 0 {
+        expected_sizes().lock().unwrap().insert(id.clone(), r.size);
+    }
     pending_raw().lock().unwrap().insert(id.clone(), tx);
     let tree = r.tree.replace(['\t', '\r', '\n'], "");
     let doc = r.doc.replace(['\t', '\r', '\n'], "");
     let name = r.name.replace(['\t', '\r', '\n'], "");
     crate::outbox::push_event(format!("pfs {id}\traw\t{tree}\t{doc}\t{name}"));
-    match tokio::time::timeout(Duration::from_secs(60), rx).await {
+    match tokio::time::timeout(Duration::from_secs(300), rx).await {
         Ok(Ok(Ok((token, _path, size)))) => Json(json!({
             "blocked": false,
             "token": token,
@@ -460,6 +496,7 @@ pub async fn api_preview(Json(r): Json<GetReq>) -> Response {
         Ok(Ok(Err(e))) => (StatusCode::BAD_GATEWAY, e).into_response(),
         _ => {
             pending_raw().lock().unwrap().remove(&id);
+            expected_sizes().lock().unwrap().remove(&id);
             (StatusCode::GATEWAY_TIMEOUT, "Timed out loading preview (update Android app to v1.4.0+)").into_response()
         }
     }

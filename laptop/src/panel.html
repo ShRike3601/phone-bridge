@@ -147,7 +147,8 @@
   .kv span:first-child { color: var(--sub) }
   .kv strong { font-weight: 800; text-align: right }
 
-  .tile { width: 35px; height: 35px; border-radius: 9px; display: grid; place-items: center; flex: none; background: var(--elev); color: var(--text); border: 1px solid var(--line) }
+  .tile { width: 35px; height: 35px; border-radius: 9px; display: grid; place-items: center; flex: none; background: var(--elev); color: var(--text); border: 1px solid var(--line); overflow: hidden; position: relative }
+  .tile img { width: 100%; height: 100%; object-fit: cover; display: block }
   .tile.mint { background: var(--mint-soft); color: var(--mint); border-color: var(--mint-soft) }
   .tile.sky { background: var(--sky-soft); color: var(--sky); border-color: var(--sky-soft) }
   .tile.yellow { background: var(--yellow-soft); color: var(--yellow); border-color: var(--yellow-soft) }
@@ -334,6 +335,25 @@
   .done { display: grid; place-items: center; gap: 10px; padding: 22px 0; text-align: center }
   .done .tile { width: 52px; height: 52px; border-radius: 50%; background: var(--mint-soft); color: var(--mint) }
 
+  /* Windows-style live transfer progress dialog (auto-closes instantly when done) */
+  #xfer-dlg { width: 470px; max-width: calc(100vw - 32px); padding: 0; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: var(--text); overflow: hidden }
+  .xfer-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px 10px; border-bottom: 1px solid var(--line) }
+  .xfer-head .xt { font-weight: 800; font-size: 13.5px; display: flex; align-items: center; gap: 8px }
+  .xfer-head .xpct { font-family: var(--font-mono); font-weight: 800; font-size: 13px; color: var(--mint) }
+  .xfer-body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 11px }
+  .xfer-name { font-weight: 800; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .xfer-sub { color: var(--sub); font-size: 12px; margin-top: -6px }
+  .xfer-bar { height: 10px; border-radius: 99px; background: var(--elev); border: 1px solid var(--line); overflow: hidden }
+  .xfer-fill { height: 100%; width: 0%; background: var(--mint); transition: width 120ms linear }
+  .xfer-fill.indet { width: 38%; animation: xferSlide 1.1s infinite ease-in-out }
+  @keyframes xferSlide { 0% { margin-left: 0% } 50% { margin-left: 62% } 100% { margin-left: 0% } }
+  .xfer-graph { height: 54px; display: flex; align-items: flex-end; gap: 2px; padding: 6px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); overflow: hidden }
+  .xfer-graph span { flex: 1; background: var(--mint); min-height: 2px; border-radius: 2px 2px 0 0 }
+  .xfer-graph.up span { background: var(--sky) }
+  .xfer-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 4px }
+  .xfer-meta div { padding: 8px 10px; border-radius: 10px; background: var(--elev); border: 1px solid var(--line) }
+  .xfer-meta .ml { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sub) }
+  .xfer-meta .mv { font-weight: 800; font-size: 12.5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
   #toast { position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 16px); opacity: 0; transition: .18s; background: var(--cta-bg); color: var(--cta-fg); font-family: var(--font-mono); font-size: 11px; font-weight: 800; padding: 8px 15px; border-radius: 99px; pointer-events: none; z-index: 9 }
   #toast.on { opacity: 1; transform: translate(-50%, 0) }
   #drop { position: fixed; inset: 14px; border: 2px dashed var(--mint); border-radius: 18px; background: var(--bg); display: none; place-items: center; font-family: var(--font-display); font-size: 24px; font-weight: 800; color: var(--mint); z-index: 8 }
@@ -686,6 +706,23 @@
     <button class="icon-btn" id="pv-close" title="Close (Esc)"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5 5 15"/></svg></button>
   </div>
   <div class="preview-body" id="pv-body"></div>
+</dialog>
+<dialog id="xfer-dlg" aria-label="Transfer progress">
+  <div class="xfer-head">
+    <div class="xt"><span class="dot mint" id="xf-dot"></span><span id="xf-title">Transferring…</span></div>
+    <div class="xpct" id="xf-pct">0%</div>
+  </div>
+  <div class="xfer-body">
+    <div class="xfer-name" id="xf-name">Preparing…</div>
+    <div class="xfer-sub" id="xf-sub"></div>
+    <div class="xfer-bar"><div class="xfer-fill" id="xf-fill"></div></div>
+    <div class="xfer-graph" id="xf-graph"></div>
+    <div class="xfer-meta">
+      <div><div class="ml">Speed</div><div class="mv" id="xf-speed">—</div></div>
+      <div><div class="ml">Time left</div><div class="mv" id="xf-eta">Calculating…</div></div>
+      <div><div class="ml">Progress</div><div class="mv" id="xf-bytes">0 B</div></div>
+    </div>
+  </div>
 </dialog>
 <dialog id="pair-dlg"><div class="dlg" id="pair-body"></div></dialog>
 <dialog id="confirm-dlg"><div class="dlg"><h3 id="confirm-h"></h3><p id="confirm-p"></p><div class="foot"><button class="btn" id="confirm-no">Cancel</button><button class="btn primary" id="confirm-yes"></button></div></div></dialog>
@@ -1050,6 +1087,80 @@ function pfsOpenDir(item) {
   pfsRefresh();
 }
 
+// ---- Windows-style Live Transfer Progress Modal (auto-closes instantly when done!) ----
+let xfTimer = null, xfHist = [], xfManual = false;
+function fmtEta(sec) {
+  if (sec == null || !isFinite(sec)) return 'Calculating…';
+  if (sec <= 0) return 'Almost done';
+  if (sec < 60) return 'About ' + sec + ' s';
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return 'About ' + m + 'm ' + s + 's';
+}
+function fmtSpeed(bps) {
+  if (!bps || bps < 1024) return (bps || 0) + ' B/s';
+  if (bps < 1048576) return (bps / 1024).toFixed(1) + ' KB/s';
+  return (bps / 1048576).toFixed(1) + ' MB/s';
+}
+function drawXfer({ title, name, sub, done, total, speed, eta, dir }) {
+  const dlg = $('xfer-dlg');
+  if (!dlg.open) { xfHist = []; dlg.showModal(); }
+  $('xf-title').textContent = title || (dir === 'up' ? 'Sending to phone…' : 'Transferring from phone…');
+  $('xf-dot').className = 'dot ' + (dir === 'up' ? 'sky' : 'mint');
+  $('xf-name').textContent = name || 'Transferring…';
+  $('xf-sub').textContent = sub || '';
+  const pct = total > 0 ? Math.min(100, Math.round((done * 100) / total)) : 0;
+  $('xf-pct').textContent = total > 0 ? pct + '%' : '…';
+  const fill = $('xf-fill');
+  if (total > 0) { fill.className = 'xfer-fill'; fill.style.width = pct + '%'; }
+  else { fill.className = 'xfer-fill indet'; fill.style.width = ''; }
+  fill.style.background = dir === 'up' ? 'var(--sky)' : 'var(--mint)';
+  $('xf-speed').textContent = speed > 0 ? fmtSpeed(speed) : 'Calculating…';
+  $('xf-eta').textContent = fmtEta(eta);
+  $('xf-bytes').textContent = total > 0 ? (fmtBytes(done) + ' / ' + fmtBytes(total)) : fmtBytes(done);
+
+  xfHist.push(speed || 0);
+  if (xfHist.length > 36) xfHist.shift();
+  const maxS = Math.max(1024 * 1024, ...xfHist);
+  const g = $('xf-graph'); g.className = 'xfer-graph' + (dir === 'up' ? ' up' : '');
+  g.replaceChildren();
+  for (let i = 0; i < 36; i++) {
+    const val = i < 36 - xfHist.length ? 0 : xfHist[i - (36 - xfHist.length)];
+    const bar = document.createElement('span');
+    bar.style.height = val > 0 ? Math.max(6, Math.round((val / maxS) * 100)) + '%' : '2px';
+    g.append(bar);
+  }
+}
+function closeXfer() {
+  if (xfTimer) { clearInterval(xfTimer); xfTimer = null; }
+  xfManual = false;
+  const dlg = $('xfer-dlg');
+  if (dlg.open) dlg.close();
+}
+function watchBackendXfer(labelPrefix) {
+  if (xfTimer) clearInterval(xfTimer);
+  xfTimer = setInterval(async () => {
+    if (xfManual) return;
+    try {
+      const act = await api('transfers/active');
+      if (act && act.length) {
+        const t = act[0];
+        drawXfer({
+          title: labelPrefix || (t.dir === 'up' ? 'Sending to phone' : 'Receiving from phone'),
+          name: t.name,
+          sub: (act.length > 1 ? act.length + ' items remaining · ' : '') + (t.phone || 'Phone'),
+          done: t.doneBytes || 0,
+          total: t.size || 0,
+          speed: t.speedBps || 0,
+          eta: t.etaSecs,
+          dir: t.dir,
+        });
+      } else if ($('xfer-dlg').open) {
+        closeXfer();
+      }
+    } catch (e) {}
+  }, 180);
+}
+
 async function openInWindows(item) {
   if (BLOCKED_EXTS.has(extOf(item.name))) {
     toast('Blocked for safety: executable files cannot be opened.');
@@ -1061,12 +1172,15 @@ async function openInWindows(item) {
   }
   const cur = pfsStack.at(-1);
   if (!cur) return;
-  toast('Opening ' + item.name + ' on this PC…');
+  drawXfer({ title: 'Opening from phone', name: item.name, sub: 'Loading into temporary cache…', done: 0, total: item.size || 0, speed: 0, eta: null, dir: 'down' });
+  watchBackendXfer('Opening from phone');
   try {
-    const res = await apiJson('phone/preview', { tree: cur.tree, doc: item.id, name: item.name });
+    const res = await apiJson('phone/preview', { tree: cur.tree, doc: item.id, name: item.name, size: item.size || 0 });
+    closeXfer();
     if (res.blocked) return toast(res.reason || 'Blocked for safety.');
     await apiJson('phone/open', { token: res.token });
   } catch (e) {
+    closeXfer();
     toast(e.message || 'Could not open file on PC');
   }
 }
@@ -1095,7 +1209,7 @@ async function openViewer(item) {
   body.replaceChildren(el('div', 'empty', 'Loading…'));
   try {
     const cur = pfsStack.at(-1);
-    const res = await apiJson('phone/preview', { tree: cur.tree, doc: item.id, name: item.name });
+    const res = await apiJson('phone/preview', { tree: cur.tree, doc: item.id, name: item.name, size: item.size || 0 });
     if (res.blocked) { body.replaceChildren(el('div', 'blocked-card', res.reason)); return; }
     currentPreview = { ...res, tree: cur.tree, doc: item.id };
     $('pv-open').hidden = false; $('pv-save').hidden = false;
@@ -1146,8 +1260,10 @@ $('pv-open').onclick = async () => { if (!currentPreview?.token) return; try { a
 $('pv-save').onclick = async () => {
   if (!currentPreview) return;
   $('pv-save').disabled = true; $('pv-save').textContent = 'Saving…';
-  try { const r = await apiJson('phone/get', { tree: currentPreview.tree, doc: currentPreview.doc, name: currentPreview.name }); toast('Saved ' + (r.saved || currentPreview.name)); load(); }
-  catch (e) { toast('Failed: ' + e.message); }
+  drawXfer({ title: 'Saving to PC', name: currentPreview.name, sub: 'To Downloads\\Phone Bridge', done: 0, total: currentPreview.size || 0, speed: 0, eta: null, dir: 'down' });
+  watchBackendXfer('Saving to PC');
+  try { const r = await apiJson('phone/get', { tree: currentPreview.tree, doc: currentPreview.doc, name: currentPreview.name, size: currentPreview.size || 0 }); closeXfer(); toast('Saved ' + (r.saved || currentPreview.name)); load(); }
+  catch (e) { closeXfer(); toast('Failed: ' + e.message); }
   $('pv-save').disabled = false; $('pv-save').textContent = 'Save to PC';
 };
 $('pfs-selsave').onclick = async () => {
@@ -1156,10 +1272,12 @@ $('pfs-selsave').onclick = async () => {
   if (!targets.length) return;
   $('pfs-selsave').disabled = true;
   let ok = 0;
+  watchBackendXfer('Saving to PC');
   for (const [i, it] of targets.entries()) {
-    toast(`Saving ${i + 1} of ${targets.length}: ${it.name}`);
-    try { await apiJson('phone/get', { tree: cur.tree, doc: it.id, name: it.name }); ok++; } catch (e) {}
+    drawXfer({ title: `Saving ${i + 1} of ${targets.length} to PC`, name: it.name, sub: 'To Downloads\\Phone Bridge', done: 0, total: it.size || 0, speed: 0, eta: null, dir: 'down' });
+    try { await apiJson('phone/get', { tree: cur.tree, doc: it.id, name: it.name, size: it.size || 0 }); ok++; } catch (e) {}
   }
+  closeXfer();
   toast(`Saved ${ok} of ${targets.length} to Downloads\\Phone Bridge`);
   $('pfs-selsave').disabled = false; pfsSel.clear(); pfsUpdateSelBar(); pfsRender(); load();
 };
@@ -1340,9 +1458,30 @@ async function showApk() {
 }
 
 async function send(files) {
-  if (!files.length) return; let ok = 0;
-  for (const [i, f] of [...files].entries()) { toast(`Sending ${i + 1} of ${files.length}: ${f.name}`); try { if ((await fetch('drop?name=' + encodeURIComponent(f.name), { method: 'POST', body: f })).ok) ok++; } catch (e) {} }
-  toast(ok === files.length ? `${ok} queued` : `${files.length - ok} failed`); load();
+  if (!files.length) return;
+  let ok = 0;
+  xfManual = true;
+  for (const [i, f] of [...files].entries()) {
+    const t0 = performance.now();
+    drawXfer({ title: `Sending ${i + 1} of ${files.length} to phone`, name: f.name, sub: 'Over encrypted TLS 1.3 link', done: 0, total: f.size || 0, speed: 0, eta: null, dir: 'up' });
+    const good = await new Promise(resolve => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', 'drop?name=' + encodeURIComponent(f.name));
+      xhr.upload.onprogress = e => {
+        const elapsed = Math.max(0.05, (performance.now() - t0) / 1000);
+        const speed = Math.round(e.loaded / elapsed);
+        const eta = e.lengthComputable && speed > 0 ? Math.ceil((e.total - e.loaded) / speed) : null;
+        drawXfer({ title: `Sending ${i + 1} of ${files.length} to phone`, name: f.name, sub: 'Over encrypted TLS 1.3 link', done: e.loaded, total: e.lengthComputable ? e.total : f.size, speed, eta, dir: 'up' });
+      };
+      xhr.onload = () => resolve(xhr.status >= 200 && xhr.status < 300);
+      xhr.onerror = () => resolve(false);
+      xhr.send(f);
+    });
+    if (good) ok++;
+  }
+  closeXfer();
+  toast(ok === files.length ? `${ok} queued for phone` : `${files.length - ok} failed`);
+  load();
 }
 $('pair-btn').onclick = pair; $('apk-btn').onclick = showApk; $('hero-pair-btn').onclick = pair; $('hero-apk-btn').onclick = showApk;
 $('pair-dlg').addEventListener('close', () => clearInterval(pairTimer));
@@ -1410,7 +1549,13 @@ if (window.chrome?.webview) {
   addEventListener('pointerdown', e => { if (e.button !== 0) return; const h = hitEdge(e); if (h) { e.preventDefault(); e.stopImmediatePropagation(); post('ht:' + h); } }, true);
 }
 show(); load();
-setInterval(() => { if (!document.hidden && !$('pair-dlg').open && !$('rename-dlg').open) load(); }, 1800);
+setInterval(() => {
+  if (!document.hidden && !$('pair-dlg').open && !$('rename-dlg').open && !$('xfer-dlg').open) {
+    load().then(() => {
+      if (S?.transfers?.some(t => t.status === 'active') && !xfTimer && !xfManual) watchBackendXfer();
+    });
+  }
+}, 1800);
 setInterval(() => { if (!document.hidden && S?.mic?.active && document.querySelector('#studio.on')) load(); }, 250);
 </script>
 </html>

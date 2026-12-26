@@ -46,6 +46,7 @@ pub fn routes() -> Router {
         .route("/api/phone/preview-file/:token", get(crate::pfs::api_preview_file))
         .route("/api/phone/open", post(crate::pfs::api_open_cached))
         .route("/api/phone/thumb", get(crate::pfs::api_thumb))
+        .route("/api/transfers/active", get(|| async { Json(crate::transfers::active_list()) }))
         .route("/api/open-dir", post(open_dir))
         .route("/api/open-url", post(open_helper_url))
         .route("/api/obs/launch", post(obs_launch))
