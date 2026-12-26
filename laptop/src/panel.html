@@ -195,25 +195,73 @@
   .drop-inline { flex: 1; min-height: 54px; border: 1.5px dashed var(--line); border-radius: 13px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--sub); font-size: 12.5px; background: var(--card); cursor: pointer }
   .drop-inline:hover { border-color: var(--mint); color: var(--text); background: var(--mint-soft) }
 
-  /* Phone Files split explorer + rich viewer */
-  .pfs-split { display: grid; grid-template-columns: minmax(280px, 0.95fr) minmax(320px, 1.35fr); gap: 14px; flex: 1; min-height: 0 }
-  @media (max-width: 820px) { .pfs-split { grid-template-columns: 1fr; overflow-y: auto } }
-  .pfs-toolbar { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--line); flex: none }
-  .crumbs { display: flex; align-items: center; gap: 3px; flex: 1; min-width: 0; overflow-x: auto; font-family: var(--font-mono); font-size: 11px }
+  /* Phone Files full-width explorer (no permanent side pane!) */
+  :root { --tile-sz: 156px }
+  .update-banner { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--yellow-soft); border: 1px solid var(--yellow); color: var(--text); font-size: 12.5px; margin-bottom: 12px; flex: none }
+  .update-banner strong { color: var(--yellow) }
+  .pfs-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 12px; border-bottom: 1px solid var(--line); flex: none }
+  .crumbs { display: flex; align-items: center; gap: 3px; flex: 1; min-width: 140px; overflow-x: auto; font-family: var(--font-mono); font-size: 11px }
   .crumbs button { all: unset; cursor: pointer; padding: 3px 7px; border-radius: 6px; color: var(--sub); white-space: nowrap }
   .crumbs button:hover { background: var(--hover); color: var(--text) }
   .crumbs button.on { color: var(--sky); font-weight: 800 }
-  .pfs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 9px; padding: 12px }
-  .gcard { border: 1px solid var(--line); border-radius: 11px; padding: 10px 8px; background: var(--elev); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center }
-  .gcard:hover, .gcard.sel { border-color: var(--sky); background: var(--sky-soft) }
-  .gcard .gn { font-size: 11.5px; font-weight: 800; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .seg-btns { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--elev); flex: none }
+  .seg-btns button { border: none; background: transparent; width: 32px; height: 30px; display: grid; place-items: center; color: var(--sub); cursor: pointer }
+  .seg-btns button:hover { color: var(--text) }
+  .seg-btns button.on { background: var(--sky); color: var(--sky-ink) }
+  .seg-btns svg { width: 15px; height: 15px }
+  .size-ctrl { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10px; color: var(--sub); padding: 0 4px }
+  .size-ctrl input { width: 78px; accent-color: var(--sky); cursor: pointer }
+  .pfs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tile-sz), 1fr)); gap: 11px; padding: 14px; padding-bottom: 78px }
+  .gcard {
+    position: relative; border: 1px solid var(--line); border-radius: 12px; padding: 8px;
+    background: var(--elev); cursor: pointer; display: flex; flex-direction: column; gap: 7px;
+    user-select: none;
+  }
+  .gcard:hover { border-color: var(--sky) }
+  .gcard.sel { border-color: var(--mint); background: var(--mint-soft) }
+  .gthumb {
+    position: relative; aspect-ratio: 1 / 1; width: 100%; border-radius: 9px; overflow: hidden;
+    background: var(--card); display: grid; place-items: center; border: 1px solid var(--line);
+  }
+  .gthumb img { width: 100%; height: 100%; object-fit: cover; display: block }
+  .gthumb svg { width: 34%; height: 34%; max-width: 52px; max-height: 52px }
+  .gthumb .ext-big { font-family: var(--font-mono); font-weight: 800; font-size: clamp(11px, 12%, 18px); letter-spacing: 0.04em }
+  .play-badge { position: absolute; left: 7px; bottom: 7px; width: 24px; height: 24px; border-radius: 50%; background: rgba(0,0,0,0.72); color: #fff; display: grid; place-items: center }
+  .play-badge svg { width: 12px; height: 12px; fill: currentColor; stroke: none }
+  .chk-btn {
+    position: absolute; top: 13px; left: 13px; width: 22px; height: 22px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.85); background: rgba(0,0,0,0.45);
+    color: transparent; display: grid; place-items: center; cursor: pointer; opacity: 0; transition: opacity .12s;
+  }
+  .gcard:hover .chk-btn, .gcard.sel .chk-btn, .has-sel .chk-btn { opacity: 1 }
+  .chk-btn.on { background: var(--mint); border-color: var(--mint); color: var(--mint-ink); opacity: 1 }
+  .chk-btn svg { width: 12px; height: 12px; stroke-width: 3 }
+  .row-chk {
+    width: 20px; height: 20px; border-radius: 6px; border: 1.8px solid var(--line); background: var(--elev);
+    display: grid; place-items: center; cursor: pointer; color: transparent; flex: none;
+  }
+  .row-chk.on { background: var(--mint); border-color: var(--mint); color: var(--mint-ink) }
+  .row-chk svg { width: 12px; height: 12px; stroke-width: 3 }
+  .gcard .gn { font-size: 12px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center }
+  .gcard .gs { font-size: 10.5px; color: var(--sub); text-align: center; margin-top: -5px }
+  .sel-bar {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-radius: 99px;
+    background: var(--card); border: 1px solid var(--mint); z-index: 6;
+  }
+  .sel-bar strong { font-family: var(--font-mono); font-size: 12px; color: var(--mint); padding: 0 4px }
 
-  .preview-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 14px; background: var(--bg); position: relative }
-  .preview-body.doc-mode { display: block; padding: 14px }
+  /* Full-window Lightbox modal viewer */
+  #viewer-dlg { width: min(92vw, 1020px); height: min(88vh, 760px); max-width: none; padding: 0; overflow: hidden; display: none; flex-direction: column }
+  #viewer-dlg[open] { display: flex }
+  .viewer-head { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-bottom: 1px solid var(--line); background: var(--card); flex: none }
+  .viewer-head .vt { flex: 1; min-width: 0; font-weight: 800; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .preview-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; background: var(--bg) }
+  .preview-body.doc-mode { display: block; padding: 18px 22px }
   .preview-body img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; cursor: zoom-in }
   .preview-body img.zoom { max-width: none; max-height: none; cursor: zoom-out }
-  .preview-body video { width: 100%; max-height: 100%; border-radius: 8px; background: #000 }
-  .preview-body audio { width: 92% }
+  .preview-body video { max-width: 100%; max-height: 100%; border-radius: 8px; background: #000 }
+  .preview-body audio { width: min(520px, 92%) }
   .preview-body iframe { width: 100%; height: 100%; border: none; border-radius: 8px; background: #fff }
   .txt-view { font-family: var(--font-mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; margin: 0; color: var(--text) }
   .doc-para { font-size: 13.5px; line-height: 1.55; margin: 0 0 8px; color: var(--text) }
@@ -325,6 +373,11 @@
       <div><div class="eyebrow"><span class="dot mint"></span>Direct Device Bridge</div><h1>Home</h1></div>
       <div class="power-pill"><span id="bridge-lbl">Bridge On</span><label class="switch"><input type="checkbox" id="bridge"><span></span></label></div>
     </div>
+    <div class="update-banner" id="upd-banner" hidden>
+      <div style="flex:1;min-width:0"><strong id="upd-title">Android app update available</strong> — <span id="upd-sub">Core features still work; update your phone app for Phone files thumbnails, previews, and Camera &amp; Mic.</span></div>
+      <button class="btn yellow sm" id="upd-btn">Get update (QR)</button>
+      <button class="icon-btn" id="upd-dismiss" title="Dismiss">×</button>
+    </div>
     <div class="grid-2">
       <div class="col">
         <div class="hero">
@@ -372,33 +425,40 @@
     </div>
   </section>
 
-  <!-- PHONE FILES + BUILT-IN VIEWER -->
+  <!-- PHONE FILES (Full-width explorer + thumbnails + resize slider + lightbox viewer) -->
   <section class="page" id="phone-files">
     <div class="page-head">
       <div><div class="eyebrow"><span class="dot sky"></span>Mobile &rarr; PC</div><h1>Phone files</h1></div>
-      <div class="btn-row">
-        <input class="field" id="pfs-search" placeholder="Filter folder…" style="width:180px">
-        <button class="btn sm" id="pfs-view-btn">Grid view</button>
-        <button class="btn sky sm" id="pfs-refresh">Refresh</button>
+      <div class="btn-row" style="align-items:center">
+        <input class="field" id="pfs-search" placeholder="Filter folder…" style="width:160px">
+        <select class="sel" id="pfs-sort" style="width:auto" title="Sort by">
+          <option value="name">Name</option>
+          <option value="date">Newest</option>
+          <option value="size">Largest</option>
+        </select>
+        <div class="size-ctrl" id="pfs-size-wrap" title="Tile size">
+          <svg viewBox="0 0 20 20" style="width:14px;height:14px"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg>
+          <input type="range" id="pfs-size" min="96" max="260" step="8" value="156">
+        </div>
+        <div class="seg-btns" role="group" aria-label="View mode">
+          <button id="pfs-mode-grid" class="on" title="Grid view"><svg viewBox="0 0 20 20"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg></button>
+          <button id="pfs-mode-list" title="List view"><svg viewBox="0 0 20 20"><path d="M4 5.5h12M4 10h12M4 14.5h12"/></svg></button>
+        </div>
+        <button class="btn sm" id="pfs-selall" title="Select all files"><svg viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" rx="2.5"/><path d="M6.5 10l2.3 2.3 4.7-4.7"/></svg></button>
+        <button class="btn sky sm" id="pfs-refresh" title="Refresh"><svg viewBox="0 0 20 20"><path d="M16 10a6 6 0 1 1-1.8-4.2L16 7.5M16 3v4.5h-4.5"/></svg></button>
       </div>
     </div>
-    <div class="pfs-split">
-      <div class="card grow-card" style="display:flex;flex-direction:column;min-height:0">
-        <div class="pfs-toolbar"><div class="crumbs" id="pfs-crumbs"><button class="on">Phone</button></div></div>
-        <div class="scroll-y" id="pfs-list"></div>
+    <div class="card grow-card" style="display:flex;flex-direction:column;min-height:0;flex:1">
+      <div class="pfs-bar">
+        <div class="crumbs" id="pfs-crumbs"><button class="on">Phone</button></div>
+        <label class="ro-wrap" style="font-size:11px"><input type="checkbox" id="pfs-hidden">Hidden</label>
       </div>
-      <div class="card grow-card" style="display:flex;flex-direction:column;min-height:0">
-        <div class="card-head">
-          <h3 id="pv-title"><span class="dot mint"></span>Preview</h3>
-          <div class="btn-row" id="pv-acts" hidden>
-            <button class="btn sm" id="pv-open" hidden>Open in Windows app</button>
-            <button class="btn sm mint" id="pv-save">Save to PC</button>
-          </div>
-        </div>
-        <div class="preview-body" id="pv-body">
-          <div class="empty">Select any photo, video, audio, PDF, CSV, Word (.docx), Excel (.xlsx), or text file to preview it here.<br><br>Executable files (.exe, .bat, .msi, .ps1, .apk, etc.) are blocked for safety.</div>
-        </div>
-      </div>
+      <div class="scroll-y" id="pfs-list"></div>
+    </div>
+    <div class="sel-bar" id="pfs-selbar" hidden>
+      <strong id="pfs-selcount">0 selected</strong>
+      <button class="btn mint sm" id="pfs-selsave">Save to PC</button>
+      <button class="btn sm" id="pfs-selclear">Clear</button>
     </div>
   </section>
 
@@ -484,6 +544,11 @@
         <button class="btn primary sm" id="tx-send">Send files</button>
       </div>
     </div>
+    <div class="update-banner" id="upd-banner" hidden>
+      <div style="flex:1;min-width:0"><strong id="upd-title">Android app update available</strong> — <span id="upd-sub">Core features still work; update your phone app for Phone files thumbnails, previews, and Camera &amp; Mic.</span></div>
+      <button class="btn yellow sm" id="upd-btn">Get update (QR)</button>
+      <button class="icon-btn" id="upd-dismiss" title="Dismiss">×</button>
+    </div>
     <div class="grid-2">
       <div class="card grow-card"><div class="card-head"><h3><span class="dot yellow"></span>Recent files (in memory only)</h3></div><div class="rows" id="tx-list"></div></div>
       <div class="col">
@@ -513,6 +578,11 @@
         <button class="btn mint sm" id="pair-btn">+ Pair a phone</button>
       </div>
     </div>
+    <div class="update-banner" id="upd-banner" hidden>
+      <div style="flex:1;min-width:0"><strong id="upd-title">Android app update available</strong> — <span id="upd-sub">Core features still work; update your phone app for Phone files thumbnails, previews, and Camera &amp; Mic.</span></div>
+      <button class="btn yellow sm" id="upd-btn">Get update (QR)</button>
+      <button class="icon-btn" id="upd-dismiss" title="Dismiss">×</button>
+    </div>
     <div class="grid-2">
       <div class="card grow-card"><div class="card-head"><h3><span class="dot mint"></span>Paired Android phones</h3></div><div class="rows" id="phone-list"></div></div>
       <div class="col">
@@ -530,6 +600,11 @@
     <div class="page-head">
       <div><div class="eyebrow"><span class="dot sky"></span>PC &rarr; Mobile</div><h1>Shared folders</h1></div>
       <button class="btn sky sm" id="add-folder">+ Add folder</button>
+    </div>
+    <div class="update-banner" id="upd-banner" hidden>
+      <div style="flex:1;min-width:0"><strong id="upd-title">Android app update available</strong> — <span id="upd-sub">Core features still work; update your phone app for Phone files thumbnails, previews, and Camera &amp; Mic.</span></div>
+      <button class="btn yellow sm" id="upd-btn">Get update (QR)</button>
+      <button class="icon-btn" id="upd-dismiss" title="Dismiss">×</button>
     </div>
     <div class="grid-2">
       <div class="card grow-card"><div class="card-head"><h3><span class="dot sky"></span>Folders visible to your phone</h3></div><div class="rows" id="folder-list"></div></div>
@@ -601,6 +676,17 @@
   </section>
 </main>
 
+<dialog id="viewer-dlg">
+  <div class="viewer-head">
+    <button class="btn sm" id="pv-prev" title="Previous (Left arrow)">&larr;</button>
+    <button class="btn sm" id="pv-next" title="Next (Right arrow)">&rarr;</button>
+    <div class="vt" id="pv-title">Preview</div>
+    <button class="btn sm" id="pv-open" hidden>Open in Windows app</button>
+    <button class="btn mint sm" id="pv-save" hidden>Save to PC</button>
+    <button class="icon-btn" id="pv-close" title="Close (Esc)"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5 5 15"/></svg></button>
+  </div>
+  <div class="preview-body" id="pv-body"></div>
+</dialog>
 <dialog id="pair-dlg"><div class="dlg" id="pair-body"></div></dialog>
 <dialog id="confirm-dlg"><div class="dlg"><h3 id="confirm-h"></h3><p id="confirm-p"></p><div class="foot"><button class="btn" id="confirm-no">Cancel</button><button class="btn primary" id="confirm-yes"></button></div></div></dialog>
 <dialog id="rename-dlg"><form class="dlg" method="dialog" id="rename-form"><h3 id="rename-h">Rename phone</h3><p id="rename-p"></p><input class="field" id="rename-input" maxlength="40" placeholder="e.g. Work Oppo"><div class="foot"><button type="button" class="btn" id="rename-cancel">Cancel</button><button type="submit" class="btn mint">Save</button></div></form></dialog>
@@ -803,10 +889,40 @@ function renderCsv(text, sep, body) {
   wrap.append(tbl); body.replaceChildren(wrap);
 }
 
-// ---- Phone Files Browser + Live Preview ----
-let pfsStack = [], pfsItems = [], pfsGrid = false, pfsSelected = null, currentPreview = null;
+// ---- Full-width Phone Files Explorer + Real Thumbnails + Multi-Select + Lightbox Viewer ----
+let pfsStack = [], pfsItems = [], pfsVisible = [], pfsGrid = localStorage.getItem('pb_pfs_view') !== 'list';
+let pfsSel = new Set(), currentPreview = null, currentIdx = -1, updDismissed = false;
+const pfsTileInit = Number(localStorage.getItem('pb_pfs_size') || 156);
+document.documentElement.style.setProperty('--tile-sz', pfsTileInit + 'px');
+$('pfs-size').value = pfsTileInit;
+
+function applyViewMode() {
+  $('pfs-mode-grid').classList.toggle('on', pfsGrid);
+  $('pfs-mode-list').classList.toggle('on', !pfsGrid);
+  $('pfs-size-wrap').style.display = pfsGrid ? 'inline-flex' : 'none';
+}
+applyViewMode();
+
+function thumbUrl(tree, item) {
+  return 'api/phone/thumb?tree=' + encodeURIComponent(tree) + '&doc=' + encodeURIComponent(item.id) + '&name=' + encodeURIComponent(item.name);
+}
+function isMedia(name) {
+  const e = extOf(name);
+  return ['jpg','jpeg','png','gif','webp','bmp','avif','mp4','webm','mov','m4v','mkv','ogv'].includes(e);
+}
+function isVideo(name) { return ['mp4','webm','mov','m4v','mkv','ogv'].includes(extOf(name)); }
+
+function makeIconTile(name, isDir, sizeClass) {
+  const b = isDir ? { cls: 'sky', txt: 'DIR' } : fileBadge(name);
+  const t = el('span', sizeClass + ' ' + b.cls);
+  if (isDir) t.append(icon(ICONS.folder));
+  else if (b.blocked) t.append(icon(ICONS.shield));
+  else t.append(el('span', 'ext-big', b.txt.slice(0, 4)));
+  return { node: t, badge: b };
+}
+
 async function pfsRefresh() {
-  const list = $('pfs-list'); list.replaceChildren(); pfsDrawCrumbs();
+  const list = $('pfs-list'); list.replaceChildren(); pfsSel.clear(); pfsUpdateSelBar(); pfsDrawCrumbs();
   if (!S?.on || !S?.connected) { list.append(el('div', 'empty', 'Connect your Android phone to browse its shared folders.')); return; }
   list.append(el('div', 'empty', 'Loading from phone…'));
   try {
@@ -814,80 +930,185 @@ async function pfsRefresh() {
     pfsRender();
   } catch (e) { list.replaceChildren(el('div', 'empty', e.message || 'Could not load folders.')); }
 }
+
+function pfsUpdateSelBar() {
+  const n = pfsSel.size;
+  $('pfs-selbar').hidden = n === 0;
+  $('pfs-selcount').textContent = n + ' selected';
+  $('pfs-list').classList.toggle('has-sel', n > 0);
+}
+
+function toggleSel(id) {
+  if (pfsSel.has(id)) pfsSel.delete(id); else pfsSel.add(id);
+  pfsUpdateSelBar(); pfsRender();
+}
+
 function pfsRender() {
   const list = $('pfs-list'); list.replaceChildren();
   const q = $('pfs-search').value.trim().toLowerCase();
-  const items = (pfsItems || []).filter(it => !q || (it.name || '').toLowerCase().includes(q));
+  const showHidden = $('pfs-hidden').checked;
+  const sortKey = $('pfs-sort').value;
+  let items = (pfsItems || []).filter(it => (showHidden || !(it.name || '').startsWith('.')) && (!q || (it.name || '').toLowerCase().includes(q)));
+  items.sort((a, b) => {
+    const ad = !pfsStack.length || !!a.dir, bd = !pfsStack.length || !!b.dir;
+    if (ad !== bd) return bd - ad;
+    if (sortKey === 'date') return (b.modified || 0) - (a.modified || 0);
+    if (sortKey === 'size') return (b.size || 0) - (a.size || 0);
+    return (a.name || '').toLowerCase().localeCompare((b.name || '').toLowerCase());
+  });
+  pfsVisible = items;
   if (!items.length) {
     list.append(el('div', 'empty', !pfsStack.length ? 'No folders shared yet. On Android: Settings → Folders shared with PC.' : 'No matching items.'));
     return;
   }
+  const tree = pfsStack.length ? pfsStack.at(-1).tree : '';
   const box = el('div', pfsGrid ? 'pfs-grid' : 'rows');
   for (const item of items) {
     const isDir = !pfsStack.length || !!item.dir;
-    const b = isDir ? { cls: 'sky', txt: 'DIR' } : fileBadge(item.name);
-    const tile = el('span', 'tile ' + b.cls);
-    if (isDir) tile.append(icon(ICONS.folder)); else if (b.blocked) tile.append(icon(ICONS.shield)); else tile.append(el('span', 'ext-pill', b.txt.slice(0, 4)));
-    const isSel = pfsSelected && pfsSelected.id === item.id;
+    const isSel = pfsSel.has(item.id);
+    const b = isDir ? { cls: 'sky', txt: 'DIR', blocked: false } : fileBadge(item.name);
     if (pfsGrid) {
-      const card = el('div', 'gcard' + (isSel ? ' sel' : '')); card.append(tile, el('div', 'gn', item.name));
-      card.onclick = () => pfsPick(item, isDir); box.append(card);
+      const card = el('div', 'gcard' + (isSel ? ' sel' : ''));
+      const th = el('div', 'gthumb');
+      const fallback = () => {
+        th.replaceChildren();
+        const f = el('span', 'tile ' + b.cls);
+        f.style.cssText = 'width:54%;height:54%;max-width:72px;max-height:72px;border-radius:14px';
+        if (isDir) f.append(icon(ICONS.folder));
+        else if (b.blocked) f.append(icon(ICONS.shield));
+        else f.append(el('span', 'ext-big', b.txt.slice(0, 4)));
+        th.append(f);
+      };
+      if (!isDir && isMedia(item.name) && !b.blocked && !S?.androidOutdated) {
+        const img = el('img'); img.loading = 'lazy'; img.src = thumbUrl(tree, item);
+        img.onerror = fallback;
+        th.append(img);
+        if (isVideo(item.name)) {
+          const pb = el('span', 'play-badge'); pb.innerHTML = '<svg viewBox="0 0 12 12"><path d="M3 2l7 4-7 4z"/></svg>'; th.append(pb);
+        }
+      } else {
+        fallback();
+      }
+      card.append(th);
+      if (!isDir) {
+        const chk = el('button', 'chk-btn' + (isSel ? ' on' : '')); chk.title = 'Select'; chk.innerHTML = '<svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></svg>';
+        chk.onclick = e => { e.stopPropagation(); toggleSel(item.id); };
+        card.append(chk);
+      }
+      card.append(el('div', 'gn', item.name));
+      if (!isDir) card.append(el('div', 'gs', b.blocked ? 'Blocked' : fmtBytes(item.size)));
+      card.title = item.name;
+      card.onclick = e => {
+        if (e.ctrlKey && !isDir) return toggleSel(item.id);
+        if (pfsSel.size > 0 && !isDir) return toggleSel(item.id);
+        if (isDir) pfsOpenDir(item);
+      };
+      card.ondblclick = () => { if (isDir) pfsOpenDir(item); else openViewer(item); };
+      // Single-click opens folders; for convenience on files, double-click opens the lightbox (matches Explorer!)
+      box.append(card);
     } else {
       const row = el('div', 'row click' + (isSel ? ' sel' : ''));
+      if (!isDir) {
+        const chk = el('button', 'row-chk' + (isSel ? ' on' : '')); chk.innerHTML = '<svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></svg>';
+        chk.onclick = e => { e.stopPropagation(); toggleSel(item.id); };
+        row.append(chk);
+      }
+      const tile = el('span', 'tile ' + b.cls);
+      if (!isDir && isMedia(item.name) && !b.blocked && !S?.androidOutdated) {
+        const img = el('img'); img.loading = 'lazy'; img.src = thumbUrl(tree, item); img.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:8px';
+        img.onerror = () => { tile.replaceChildren(el('span', 'ext-pill', b.txt.slice(0, 4))); };
+        tile.append(img);
+      } else if (isDir) tile.append(icon(ICONS.folder));
+      else if (b.blocked) tile.append(icon(ICONS.shield));
+      else tile.append(el('span', 'ext-pill', b.txt.slice(0, 4)));
       const txt = el('div', 'grow'); txt.append(el('div', 't', item.name));
       if (!isDir) txt.append(el('div', 's', fmtBytes(item.size) + (b.blocked ? ' · Blocked executable' : (item.modified ? ' · ' + day(item.modified / 1000) : ''))));
       row.append(tile, txt);
       if (b.blocked) row.append(el('span', 'badge coral', 'Blocked'));
-      row.onclick = () => pfsPick(item, isDir);
+      row.onclick = e => {
+        if (e.ctrlKey && !isDir) return toggleSel(item.id);
+        if (pfsSel.size > 0 && !isDir) return toggleSel(item.id);
+        if (isDir) pfsOpenDir(item);
+      };
+      row.ondblclick = () => { if (isDir) pfsOpenDir(item); else openViewer(item); };
       box.append(row);
     }
   }
   list.append(box);
 }
-async function pfsPick(item, isDir) {
-  if (isDir) { pfsStack.push({ label: item.name, tree: item.tree || item.treeUri || '', doc: item.id || item.doc || '' }); $('pfs-search').value = ''; pfsRefresh(); return; }
-  pfsSelected = item; pfsRender();
-  const body = $('pv-body'); body.className = 'preview-body'; $('pv-title').replaceChildren(el('span', 'dot mint'), document.createTextNode(item.name));
-  $('pv-acts').hidden = true; currentPreview = null;
+
+function pfsOpenDir(item) {
+  pfsStack.push({ label: item.name, tree: item.tree || item.treeUri || '', doc: item.id || item.doc || '' });
+  $('pfs-search').value = '';
+  pfsRefresh();
+}
+
+async function openViewer(item) {
+  const filesOnly = pfsVisible.filter(x => pfsStack.length && !x.dir);
+  currentIdx = filesOnly.findIndex(x => x.id === item.id);
+  const dlg = $('viewer-dlg'), body = $('pv-body');
+  body.className = 'preview-body'; body.style.padding = '';
+  $('pv-title').textContent = item.name;
+  $('pv-open').hidden = true; $('pv-save').hidden = true;
+  $('pv-prev').disabled = currentIdx <= 0; $('pv-next').disabled = currentIdx < 0 || currentIdx >= filesOnly.length - 1;
+  currentPreview = null;
+  if (!dlg.open) dlg.showModal();
   if (BLOCKED_EXTS.has(extOf(item.name))) {
     const bc = el('div', 'blocked-card'); const t = el('span', 'tile coral'); t.style.margin = '0 auto'; t.append(icon(ICONS.shield));
-    bc.append(t, el('h4', null, 'Blocked for safety'), el('p', 'note-p', 'Executable and script files (.exe, .msi, .bat, .ps1, .apk, etc.) cannot be previewed or opened directly.'));
+    bc.append(t, el('h4', null, 'Blocked for safety'), el('p', 'note-p', 'Executable and script files (.exe, .msi, .bat, .ps1, .apk, etc.) cannot be previewed or opened.'));
     body.replaceChildren(bc); return;
   }
-  body.replaceChildren(el('div', 'empty', 'Loading preview…'));
+  if (S?.androidOutdated) {
+    body.replaceChildren(el('div', 'empty', 'Update your Phone Bridge Link Android app to v' + S.latestAndroidVersion + ' to preview and open files directly.'));
+    $('pv-save').hidden = false;
+    currentPreview = { name: item.name, tree: pfsStack.at(-1).tree, doc: item.id };
+    return;
+  }
+  body.replaceChildren(el('div', 'empty', 'Loading…'));
   try {
     const cur = pfsStack.at(-1);
     const res = await apiJson('phone/preview', { tree: cur.tree, doc: item.id, name: item.name });
     if (res.blocked) { body.replaceChildren(el('div', 'blocked-card', res.reason)); return; }
     currentPreview = { ...res, tree: cur.tree, doc: item.id };
-    $('pv-acts').hidden = false; $('pv-open').hidden = false;
+    $('pv-open').hidden = false; $('pv-save').hidden = false;
     if (res.kind === 'image') {
-      const img = el('img'); img.src = res.url; img.onclick = () => img.classList.toggle('zoom');
-      body.replaceChildren(img);
+      const img = el('img'); img.src = res.url; img.onclick = () => img.classList.toggle('zoom'); body.replaceChildren(img);
     } else if (res.kind === 'video') {
-      const v = el('video'); v.src = res.url; v.controls = true; v.autoplay = false; body.replaceChildren(v);
+      const v = el('video'); v.src = res.url; v.controls = true; v.autoplay = true; body.replaceChildren(v);
     } else if (res.kind === 'audio') {
-      const a = el('audio'); a.src = res.url; a.controls = true; body.replaceChildren(a);
+      const a = el('audio'); a.src = res.url; a.controls = true; a.autoplay = true; body.replaceChildren(a);
     } else if (res.kind === 'pdf') {
       const f = el('iframe'); f.src = res.url; body.style.padding = '8px'; body.replaceChildren(f);
     } else if (res.kind === 'csv') {
-      const txt = await (await fetch(res.url)).text();
-      renderCsv(txt, extOf(res.name) === 'tsv' ? '\t' : ',', body);
+      renderCsv(await (await fetch(res.url)).text(), extOf(res.name) === 'tsv' ? '\t' : ',', body);
     } else if (res.kind === 'xlsx') {
-      const buf = await (await fetch(res.url)).arrayBuffer();
-      await renderXlsx(buf, body).catch(err => body.replaceChildren(el('div', 'empty', 'Could not render preview (' + err.message + '). Click Open in Windows app to view in Excel.')));
+      await renderXlsx(await (await fetch(res.url)).arrayBuffer(), body).catch(err => body.replaceChildren(el('div', 'empty', 'Click "Open in Windows app" to view in Excel (' + err.message + ').')));
     } else if (res.kind === 'docx') {
-      const buf = await (await fetch(res.url)).arrayBuffer();
-      await renderDocx(buf, body).catch(err => body.replaceChildren(el('div', 'empty', 'Could not render preview (' + err.message + '). Click Open in Windows app to view in Word.')));
+      await renderDocx(await (await fetch(res.url)).arrayBuffer(), body).catch(err => body.replaceChildren(el('div', 'empty', 'Click "Open in Windows app" to view in Word (' + err.message + ').')));
     } else if (res.kind === 'text') {
-      const txt = await (await fetch(res.url)).text();
-      body.className = 'preview-body doc-mode'; body.replaceChildren(el('pre', 'txt-view', txt.slice(0, 200000)));
+      body.className = 'preview-body doc-mode'; body.replaceChildren(el('pre', 'txt-view', (await (await fetch(res.url)).text()).slice(0, 200000)));
     } else {
-      body.replaceChildren(el('div', 'empty', 'Click "Open in Windows app" to view this ' + (extOf(res.name).toUpperCase() || 'file') + ' in its default program, or Save to PC.'));
+      body.replaceChildren(el('div', 'empty', 'Click "Open in Windows app" to open this ' + (extOf(res.name).toUpperCase() || 'file') + ' in its default program.'));
     }
-  } catch (e) { body.replaceChildren(el('div', 'empty', e.message || 'Could not load preview.')); }
+  } catch (e) { body.replaceChildren(el('div', 'empty', e.message || 'Could not load file.')); }
 }
-$('pv-open').onclick = async () => { if (!currentPreview) return; try { await apiJson('phone/open', { token: currentPreview.token }); toast('Opened in default Windows app'); } catch (e) { toast(e.message); } };
+
+function viewerStep(delta) {
+  const filesOnly = pfsVisible.filter(x => pfsStack.length && !x.dir);
+  const next = filesOnly[currentIdx + delta];
+  if (next) openViewer(next);
+}
+$('pv-prev').onclick = () => viewerStep(-1);
+$('pv-next').onclick = () => viewerStep(1);
+$('pv-close').onclick = () => $('viewer-dlg').close();
+$('viewer-dlg').addEventListener('close', () => { $('pv-body').replaceChildren(); });
+addEventListener('keydown', e => {
+  if (!$('viewer-dlg').open) return;
+  if (e.key === 'ArrowLeft') viewerStep(-1);
+  else if (e.key === 'ArrowRight') viewerStep(1);
+});
+
+$('pv-open').onclick = async () => { if (!currentPreview?.token) return; try { await apiJson('phone/open', { token: currentPreview.token }); toast('Opened in Windows app'); } catch (e) { toast(e.message); } };
 $('pv-save').onclick = async () => {
   if (!currentPreview) return;
   $('pv-save').disabled = true; $('pv-save').textContent = 'Saving…';
@@ -895,9 +1116,39 @@ $('pv-save').onclick = async () => {
   catch (e) { toast('Failed: ' + e.message); }
   $('pv-save').disabled = false; $('pv-save').textContent = 'Save to PC';
 };
+$('pfs-selsave').onclick = async () => {
+  const cur = pfsStack.at(-1); if (!cur) return;
+  const targets = pfsItems.filter(x => pfsSel.has(x.id) && !x.dir);
+  if (!targets.length) return;
+  $('pfs-selsave').disabled = true;
+  let ok = 0;
+  for (const [i, it] of targets.entries()) {
+    toast(`Saving ${i + 1} of ${targets.length}: ${it.name}`);
+    try { await apiJson('phone/get', { tree: cur.tree, doc: it.id, name: it.name }); ok++; } catch (e) {}
+  }
+  toast(`Saved ${ok} of ${targets.length} to Downloads\\Phone Bridge`);
+  $('pfs-selsave').disabled = false; pfsSel.clear(); pfsUpdateSelBar(); pfsRender(); load();
+};
+$('pfs-selclear').onclick = () => { pfsSel.clear(); pfsUpdateSelBar(); pfsRender(); };
+$('pfs-selall').onclick = () => {
+  if (!pfsStack.length) return;
+  const files = pfsVisible.filter(x => !x.dir);
+  if (pfsSel.size === files.length) pfsSel.clear();
+  else files.forEach(x => pfsSel.add(x.id));
+  pfsUpdateSelBar(); pfsRender();
+};
 $('pfs-search').oninput = pfsRender;
-$('pfs-view-btn').onclick = () => { pfsGrid = !pfsGrid; $('pfs-view-btn').textContent = pfsGrid ? 'List view' : 'Grid view'; pfsRender(); };
+$('pfs-sort').onchange = pfsRender;
+$('pfs-hidden').onchange = pfsRender;
+$('pfs-size').oninput = e => {
+  const sz = e.target.value; document.documentElement.style.setProperty('--tile-sz', sz + 'px');
+  localStorage.setItem('pb_pfs_size', sz);
+};
+$('pfs-mode-grid').onclick = () => { pfsGrid = true; localStorage.setItem('pb_pfs_view', 'grid'); applyViewMode(); pfsRender(); };
+$('pfs-mode-list').onclick = () => { pfsGrid = false; localStorage.setItem('pb_pfs_view', 'list'); applyViewMode(); pfsRender(); };
 $('pfs-refresh').onclick = pfsRefresh;
+$('upd-btn').onclick = () => showApk();
+$('upd-dismiss').onclick = () => { updDismissed = true; $('upd-banner').hidden = true; };
 function pfsDrawCrumbs() {
   const c = $('pfs-crumbs'); c.replaceChildren();
   const rootBtn = el('button', pfsStack.length ? '' : 'on', 'Phone'); rootBtn.onclick = () => { pfsStack = []; $('pfs-search').value = ''; pfsRefresh(); }; c.append(rootBtn);
@@ -926,6 +1177,10 @@ async function load() {
 
   const connected = !!(S.on && S.connected), st = S.phoneStatus || null;
   $('hero-acts').hidden = !(S.on && !S.phones.length);
+  $('upd-banner').hidden = !(connected && S.androidOutdated && !updDismissed);
+  if (S.androidOutdated) {
+    $('upd-title').textContent = 'Android app update available (v' + S.latestAndroidVersion + ')';
+  }
   if (!S.on) { $('hero-kicker').textContent = 'Bridge status'; $('status-t').textContent = 'Bridge is off'; $('status-s').textContent = 'Turn on to connect.'; $('conn-link').textContent = 'Off'; $('status-pill').textContent = 'Off'; $('status-pill').className = 'pill'; $('hero-ico').className = 'hero-ico'; }
   else if (connected) {
     const name = S.connectedName || S.connected.split(' connected over ')[0], link = S.connectedLink || S.connected.split(' connected over ')[1] || 'direct link';

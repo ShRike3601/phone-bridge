@@ -27,6 +27,28 @@ fun MainActivity.homeView(animate: Boolean = false): View {
     val heroCard = hero()
     c.addView(heroCard, lp(MATCH, WRAP).apply { topMargin = dp(4) })
 
+    val myCode = runCatching {
+        val pi = packageManager.getPackageInfo(packageName, 0)
+        if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt() else @Suppress("DEPRECATION") pi.versionCode
+    }.getOrDefault(0)
+    val latestCode = prefs.getInt("latest_code", 0)
+    val latestVer = prefs.getString("latest_ver", null)
+    val updateUrl = prefs.getString("update_url", null)
+    if (latestCode > myCode && !updateUrl.isNullOrEmpty()) {
+        val banner = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = pressable(rounded(col(R.color.slot_clip_bg), 15, strokeColor = col(R.color.warn)))
+            addView(vbox().apply {
+                addView(label("Update available${if (!latestVer.isNullOrEmpty()) " (v$latestVer)" else ""}", 13.5f, col(R.color.warn), bold = true))
+                addView(label("Tap to download so new PC features work cleanly.", 11.5f, col(R.color.text)))
+            }, lp(0, WRAP, 1f))
+            addView(icon(R.drawable.ic_download, col(R.color.warn), 18))
+            setOnClickListener { runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(updateUrl))) } }
+        }
+        c.addView(banner, lp(MATCH, WRAP).apply { topMargin = dp(10) })
+    }
+
     val revealed = mutableListOf<View>(header, heroCard)
     if (paired()) {
         val openFilesBtn = LinearLayout(this).apply {

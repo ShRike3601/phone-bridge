@@ -315,8 +315,15 @@ class MainActivity : Activity() {
             val r = runCatching {
                 val h = findHost()
                 // Older laptops have no /info (404): keep the saved name or "your laptop".
-                runCatching { JSONObject(api().get(h, "/info")).getString("name") }.getOrNull()
-                    ?.takeIf { it.isNotBlank() }?.let { prefs.edit().putString("laptop", it).apply() }
+                runCatching {
+                    val info = JSONObject(api().get(h, "/info"))
+                    val ed = prefs.edit()
+                    info.optString("name").takeIf { it.isNotBlank() }?.let { ed.putString("laptop", it) }
+                    if (info.has("latestAndroidCode")) ed.putInt("latest_code", info.optInt("latestAndroidCode"))
+                    info.optString("latestAndroidVersion").takeIf { it.isNotBlank() }?.let { ed.putString("latest_ver", it) }
+                    info.optString("androidUpdateUrl").takeIf { it.startsWith("https://") }?.let { ed.putString("update_url", it) }
+                    ed.apply()
+                }
                 DeviceStatus.push(this, api(), h)
             }
             runOnUiThread {

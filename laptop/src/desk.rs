@@ -77,7 +77,13 @@ pub async fn info() -> Json<serde_json::Value> {
             if n.is_empty() { std::env::var("COMPUTERNAME").unwrap_or_else(|_| "PC".into()) } else { n }
         })
         .await;
-    Json(serde_json::json!({ "name": name, "host": host }))
+    Json(serde_json::json!({
+        "name": name,
+        "host": host,
+        "latestAndroidCode": crate::LATEST_ANDROID_CODE,
+        "latestAndroidVersion": crate::LATEST_ANDROID_VERSION,
+        "androidUpdateUrl": crate::ANDROID_APK_URL,
+    }))
 }
 
 /// "Micro-Star International Co., Ltd." + "Crosshair 16 HX AI D2XWFKG" → "MSI Crosshair 16 HX AI".

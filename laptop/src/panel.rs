@@ -45,6 +45,7 @@ pub fn routes() -> Router {
         .route("/api/phone/preview", post(crate::pfs::api_preview))
         .route("/api/phone/preview-file/:token", get(crate::pfs::api_preview_file))
         .route("/api/phone/open", post(crate::pfs::api_open_cached))
+        .route("/api/phone/thumb", get(crate::pfs::api_thumb))
         .route("/api/open-dir", post(open_dir))
         .route("/api/open-url", post(open_helper_url))
         .route("/api/obs/launch", post(obs_launch))
@@ -142,12 +143,21 @@ async fn state() -> Json<serde_json::Value> {
         None => (None, None),
     };
     let phone_status = target.as_deref().and_then(crate::phone_status);
+    let android_outdated = connected.is_some()
+        && phone_status
+            .as_ref()
+            .and_then(|s| s.app_version_code)
+            .map(|c| c < crate::LATEST_ANDROID_CODE)
+            .unwrap_or(true);
     Json(json!({
         "laptop": laptop,
         "connected": connected, // "<phone> connected over <link>"
         "connectedName": connected_name,
         "connectedLink": connected_link,
         "phoneStatus": phone_status,
+        "latestAndroidCode": crate::LATEST_ANDROID_CODE,
+        "latestAndroidVersion": crate::LATEST_ANDROID_VERSION,
+        "androidOutdated": android_outdated,
         "on": !*crate::paused().borrow(),
         "sharing": crate::screen::sharing(),
         "autostart": crate::autostart(),

@@ -76,6 +76,8 @@ object DeviceStatus {
         }.getOrDefault(false)
 
         return JSONObject().apply {
+            val pi = runCatching { c.packageManager.getPackageInfo(c.packageName, 0) }.getOrNull()
+            val vCode = if (android.os.Build.VERSION.SDK_INT >= 28) pi?.longVersionCode?.toInt() else @Suppress("DEPRECATION") pi?.versionCode
             put("friendlyName", localLabel(c))
             put("model", Build.MODEL.orEmpty())
             if (pct != null) put("battery", pct)
@@ -87,6 +89,8 @@ object DeviceStatus {
             put("dnd", dnd)
             put("powerSaver", powerSaver)
             put("airplane", airplane)
+            if (vCode != null) put("appVersionCode", vCode)
+            put("appVersionName", pi?.versionName.orEmpty())
         }
     }
 

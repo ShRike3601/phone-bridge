@@ -126,6 +126,24 @@ fn pending_raw() -> &'static Mutex<HashMap<String, oneshot::Sender<Result<(Strin
     M.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+fn pending_thumb() -> &'static Mutex<HashMap<String, oneshot::Sender<Result<Vec<u8>, String>>>> {
+    static M: OnceLock<Mutex<HashMap<String, oneshot::Sender<Result<Vec<u8>, String>>>>> = OnceLock::new();
+    M.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn thumb_cache_dir() -> PathBuf {
+    preview_dir().join("thumbs")
+}
+
+fn thumb_key(tree: &str, doc: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let mut h = Sha256::new();
+    h.update(tree.as_bytes());
+    h.update(b"\t");
+    h.update(doc.as_bytes());
+    h.finalize().iter().take(12).map(|b| format!("{b:02x}")).collect()
+}
+
 #[derive(Deserialize)]
 pub struct IdQ {
     pub id: String,
@@ -157,6 +175,9 @@ pub async fn error(Query(q): Query<IdQ>, body: String) -> StatusCode {
         let _ = tx.send(Err(msg.clone()));
     }
     if let Some(tx) = pending_raw().lock().unwrap().remove(&q.id) {
+        let _ = tx.send(Err(msg.clone()));
+    }
+    if let Some(tx) = pending_thumb().lock().unwrap().remove(&q.id) {
         let _ = tx.send(Err(msg));
     }
     StatusCode::NO_CONTENT
@@ -337,6 +358,68 @@ pub async fn api_get(Json(r): Json<GetReq>) -> Response {
         _ => {
             pending_file().lock().unwrap().remove(&id);
             (StatusCode::GATEWAY_TIMEOUT, "Timed out waiting for file from phone").into_response()
+        }
+    }
+}
+
+/// Phone → PC: lightweight JPEG thumbnail for a phone photo or video (`POST /pfs/thumb?id=`).
+pub async fn thumb_reply(Query(q): Query<IdQ>, body: axum::body::Bytes) -> StatusCode {
+    if let Some(tx) = pending_thumb().lock().unwrap().remove(&q.id) {
+        let _ = tx.send(Ok(body.to_vec()));
+        StatusCode::NO_CONTENT
+    } else {
+        StatusCode::NOT_FOUND
+    }
+}
+
+#[derive(Deserialize)]
+pub struct ThumbQ {
+    pub tree: String,
+    pub doc: String,
+    pub name: String,
+}
+
+/// Returns a cached 320px JPEG thumbnail for a phone photo or video, asking the phone if uncached.
+pub async fn api_thumb(Query(q): Query<ThumbQ>) -> Response {
+    let k = kind_for(&q.name);
+    if k != "image" && k != "video" {
+        return StatusCode::NO_CONTENT.into_response();
+    }
+    let key = thumb_key(&q.tree, &q.doc);
+    let cache_path = thumb_cache_dir().join(format!("{key}.jpg"));
+    if let Ok(bytes) = fs::read(&cache_path) {
+        if !bytes.is_empty() {
+            return (
+                [
+                    (header::CONTENT_TYPE, "image/jpeg"),
+                    (header::CACHE_CONTROL, "public, max-age=3600"),
+                ],
+                bytes,
+            )
+                .into_response();
+        }
+    }
+    if !crate::outbox::has_listener() {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    }
+    static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(4);
+    let Ok(_slot) = SLOTS.acquire().await else { return StatusCode::SERVICE_UNAVAILABLE.into_response() };
+    let id = crate::random_token()[..12].to_string();
+    let (tx, rx) = oneshot::channel();
+    pending_thumb().lock().unwrap().insert(id.clone(), tx);
+    let tree = q.tree.replace(['\t', '\r', '\n'], "");
+    let doc = q.doc.replace(['\t', '\r', '\n'], "");
+    let name = q.name.replace(['\t', '\r', '\n'], "");
+    crate::outbox::push_event(format!("pfs {id}\tthumb\t{tree}\t{doc}\t{name}"));
+    match tokio::time::timeout(Duration::from_secs(12), rx).await {
+        Ok(Ok(Ok(bytes))) if !bytes.is_empty() => {
+            let _ = fs::create_dir_all(thumb_cache_dir());
+            let _ = fs::write(&cache_path, &bytes);
+            ([(header::CONTENT_TYPE, "image/jpeg"), (header::CACHE_CONTROL, "public, max-age=3600")], bytes).into_response()
+        }
+        _ => {
+            pending_thumb().lock().unwrap().remove(&id);
+            StatusCode::NOT_FOUND.into_response()
         }
     }
 }

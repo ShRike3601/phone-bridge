@@ -99,6 +99,60 @@ object PhoneShare {
         return JSONArray(items).toString()
     }
 
+    fun uploadThumb(c: Context, api: Api, host: String, reqId: String, treeStr: String, docId: String, name: String) {
+        if (listTrees(c).none { it.first == treeStr }) throw SecurityException("Folder is not shared")
+        val treeUri = Uri.parse(treeStr)
+        val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+        val ext = name.substringAfterLast('.', "").lowercase()
+        val isVideo = ext in setOf("mp4", "webm", "mov", "m4v", "mkv", "ogv", "3gp")
+        val bmp = runCatching {
+            DocumentsContract.getDocumentThumbnail(c.contentResolver, docUri, android.graphics.Point(320, 320), null)
+        }.getOrNull() ?: run {
+            if (isVideo) {
+                runCatching {
+                    val mmr = android.media.MediaMetadataRetriever()
+                    try {
+                        mmr.setDataSource(c, docUri)
+                        mmr.getFrameAtTime(1_000_000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                            ?: mmr.frameAtTime
+                    } finally {
+                        mmr.release()
+                    }
+                }.getOrNull()
+            } else {
+                runCatching {
+                    val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    c.contentResolver.openInputStream(docUri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
+                    val maxDim = maxOf(opts.outWidth, opts.outHeight)
+                    var sample = 1
+                    while (maxDim / sample > 640) sample *= 2
+                    val dOpts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+                    c.contentResolver.openInputStream(docUri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, dOpts) }
+                }.getOrNull()
+            }
+        } ?: throw IOException("No thumbnail")
+        val maxSide = 320
+        val w = bmp.width; val h = bmp.height
+        val scaled = if (maxOf(w, h) > maxSide) {
+            val scale = maxSide.toFloat() / maxOf(w, h)
+            android.graphics.Bitmap.createScaledBitmap(bmp, maxOf(1, (w * scale).toInt()), maxOf(1, (h * scale).toInt()), true)
+        } else bmp
+        val baos = java.io.ByteArrayOutputStream()
+        scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 74, baos)
+        if (scaled !== bmp) scaled.recycle()
+        bmp.recycle()
+        val bytes = baos.toByteArray()
+        val conn = api.upload(host, "/pfs/thumb?id=" + enc(reqId))
+        conn.setRequestProperty("Content-Type", "image/jpeg")
+        try {
+            conn.outputStream.use { it.write(bytes) }
+            val code = conn.responseCode
+            if (code !in 200..299) throw IOException("PC answered HTTP $code")
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     fun uploadFile(c: Context, api: Api, host: String, reqId: String, treeStr: String, docId: String, name: String, endpoint: String = "/pfs/file") {
         if (listTrees(c).none { it.first == treeStr }) throw SecurityException("Folder is not shared")
         val treeUri = Uri.parse(treeStr)
@@ -139,6 +193,12 @@ object PhoneShare {
                         val doc = parts.getOrNull(3) ?: throw IOException("Missing file")
                         val name = parts.getOrNull(4) ?: "file"
                         uploadFile(c, api, host, reqId, tree, doc, name, "/pfs/raw")
+                    }
+                    "thumb" -> {
+                        val tree = parts.getOrNull(2) ?: throw IOException("Missing folder")
+                        val doc = parts.getOrNull(3) ?: throw IOException("Missing file")
+                        val name = parts.getOrNull(4) ?: ""
+                        uploadThumb(c, api, host, reqId, tree, doc, name)
                     }
                 }
             }.onFailure { e ->

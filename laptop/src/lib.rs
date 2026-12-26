@@ -27,6 +27,9 @@ use tower::ServiceExt;
 
 pub const SERVICE_TYPE: &str = "_phonebridge._tcp.local.";
 pub const PAIR_SECONDS: u64 = 300;
+pub const LATEST_ANDROID_CODE: u32 = 13;
+pub const LATEST_ANDROID_VERSION: &str = "1.5.0";
+pub const ANDROID_APK_URL: &str = "https://github.com/ShRike3601/phone-bridge/releases/latest/download/PhoneBridgeLink.apk";
 
 pub mod cam;
 mod desk;
@@ -483,6 +486,10 @@ pub struct PhoneStatus {
     #[serde(default)]
     pub airplane: bool,
     #[serde(default)]
+    pub app_version_code: Option<u32>,
+    #[serde(default)]
+    pub app_version_name: String,
+    #[serde(default)]
     pub updated_at: u64,
 }
 
@@ -504,6 +511,7 @@ async fn status_update(axum::Extension(who): axum::Extension<Caller>, Json(mut s
     s.model = clean_label(&s.model, 64);
     s.plugged = clean_label(&s.plugged, 16);
     s.ringer = clean_label(&s.ringer, 16);
+    s.app_version_name = clean_label(&s.app_version_name, 24);
     s.battery = s.battery.map(|b| b.min(100));
     s.updated_at = now();
     status_map().lock().unwrap().insert(who.0, s);
@@ -592,6 +600,7 @@ pub async fn serve() -> Result<(), String> {
         .route("/pfs/error", post(pfs::error))
         .route("/pfs/file", post(pfs::file_reply))
         .route("/pfs/raw", post(pfs::raw_reply))
+        .route("/pfs/thumb", post(pfs::thumb_reply))
         .route("/events", get(outbox::events))
         .route("/outbox", get(outbox::take))
         .route("/outbox/done", post(outbox::done))
