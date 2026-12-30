@@ -161,9 +161,19 @@ fn winhttp_post_json(url: &str, json_body: &str) -> Result<(u32, String), String
         Some(i) => (&without_scheme[..i], &without_scheme[i..]),
         None => (without_scheme, "/"),
     };
-    let (host, port) = match host_port.rsplit_once(':') {
-        Some((h, p)) => (h, p.parse::<u16>().unwrap_or(443)),
-        None => (host_port, 443),
+    if host_port.contains('@') {
+        return Err("Feedback URL must not contain userinfo".into());
+    }
+    let (host, port) = if let Some(rest) = host_port.strip_prefix('[') {
+        let end = rest.find(']').ok_or("Invalid IPv6 host")?;
+        let h = &rest[..end];
+        let p = rest[end + 1..].strip_prefix(':').and_then(|s| s.parse::<u16>().ok()).unwrap_or(443);
+        (h, p)
+    } else {
+        match host_port.rsplit_once(':') {
+            Some((h, p)) => (h, p.parse::<u16>().unwrap_or(443)),
+            None => (host_port, 443),
+        }
     };
 
     let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
@@ -178,6 +188,7 @@ fn winhttp_post_json(url: &str, json_body: &str) -> Result<(u32, String), String
         if session.is_null() {
             return Err("WinHttpOpen failed".into());
         }
+        let _ = windows::Win32::Networking::WinHttp::WinHttpSetTimeouts(session, 5000, 5000, 10000, 15000);
         let conn = WinHttpConnect(session, PCWSTR(host_w.as_ptr()), port, 0);
         if conn.is_null() {
             let _ = WinHttpCloseHandle(session);

@@ -31,6 +31,7 @@ object PhoneShare {
     const val ALL_TREE = "all://internal"
     private const val PREF_KEY = "pfs_trees"
     private const val PREF_ALL_MODE = "pfs_all_mode"
+    private val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
 
     data class SharedTree(val uri: String, val name: String, val mode: String)
 
@@ -215,14 +216,17 @@ object PhoneShare {
         val mode = modeFor(c, treeStr)
         val items = mutableListOf<JSONObject>()
         if (treeStr == ALL_TREE) {
+            val rootPath = allRoot().path
             val dir = resolveAllFile(docId)
             if (!dir.isDirectory) throw IOException("Folder not found")
             val children = dir.listFiles() ?: emptyArray()
+            val dirRel = if (dir.path == rootPath) "" else dir.path.removePrefix(rootPath + File.separator).replace(File.separatorChar, '/')
             for (f in children) {
                 val isDir = f.isDirectory
+                val rel = if (dirRel.isEmpty()) f.name else "$dirRel/${f.name}"
                 items.add(
                     JSONObject()
-                        .put("id", relOf(f))
+                        .put("id", rel)
                         .put("tree", ALL_TREE)
                         .put("name", f.name)
                         .put("dir", isDir)
@@ -488,7 +492,7 @@ object PhoneShare {
         val parts = line.removePrefix("pfs ").split('\t')
         val reqId = parts.getOrNull(0) ?: return
         val op = parts.getOrNull(1) ?: return
-        Thread {
+        pool.execute {
             runCatching {
                 when (op) {
                     "roots" -> api.post(host, "/pfs/reply?id=" + enc(reqId), rootsJson(c))
@@ -543,6 +547,6 @@ object PhoneShare {
             }.onFailure { e ->
                 runCatching { api.post(host, "/pfs/error?id=" + enc(reqId), e.message ?: "Failed") }
             }
-        }.start()
+        }
     }
 }

@@ -218,25 +218,27 @@ class ScreenService : Service() {
         current = host
         val out = DataOutputStream(BufferedOutputStream(c.outputStream, 256 * 1024))
         val info = MediaCodec.BufferInfo()
+        var scratch = ByteArray(128 * 1024)
         try {
             while (running && !relink && !turned) {
                 val i = enc.dequeueOutputBuffer(info, 100_000)
                 if (i < 0) continue
                 val b = enc.getOutputBuffer(i)!!
-                val data = ByteArray(info.size)
+                val sz = info.size
+                if (sz > scratch.size) scratch = ByteArray(sz)
                 b.position(info.offset)
-                b.get(data)
+                b.get(scratch, 0, sz)
                 enc.releaseOutputBuffer(i, false)
-                if (data.isEmpty()) continue
+                if (sz == 0) continue
                 val type = when {
                     info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0 -> 0
                     info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0 -> 1
                     else -> 2
                 }
-                out.writeInt(data.size + 9)
+                out.writeInt(sz + 9)
                 out.writeByte(type)
                 out.writeLong(info.presentationTimeUs)
-                out.write(data)
+                out.write(scratch, 0, sz)
                 out.flush()
             }
             out.close()
@@ -276,6 +278,7 @@ class ScreenService : Service() {
                 val frame = if (rowPx == w) raw!! else Bitmap.createBitmap(raw!!, 0, 0, w, h)
                 jpg.reset()
                 frame.compress(Bitmap.CompressFormat.JPEG, 60, jpg)
+                if (frame !== raw) frame.recycle()
                 out.writeInt(jpg.size())
                 jpg.writeTo(out)
                 out.flush()

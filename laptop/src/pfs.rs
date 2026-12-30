@@ -24,10 +24,21 @@ use tokio::{io::AsyncWriteExt, sync::oneshot};
 use tower::ServiceExt;
 
 const BLOCKED_EXTS: &[&str] = &[
-    "exe", "msi", "msp", "bat", "cmd", "com", "ps1", "psm1", "vbs", "vbe",
-    "js", "jse", "wsf", "wsh", "hta", "scr", "pif", "reg", "dll", "sys",
-    "jar", "apk", "sh", "cpl", "lnk", "inf", "msc", "vb",
+    // Executables, scripts, installers & system files
+    "exe", "msi", "msp", "msix", "msixbundle", "appx", "appxbundle", "bat", "cmd", "com",
+    "ps1", "psm1", "vbs", "vbe", "js", "jse", "ws", "wsf", "wsh", "wsc", "sct", "hta",
+    "scr", "pif", "reg", "dll", "sys", "jar", "jnlp", "apk", "sh", "shs", "shb", "cpl",
+    "lnk", "url", "inf", "msc", "vb", "chm", "scf", "diagcab", "application", "appref-ms",
+    "xbap", "settingcontent-ms", "library-ms", "search-ms", "py", "pyw",
+    // Disk images & macro/executable Office/Access formats
+    "iso", "img", "vhd", "vhdx", "docm", "xlsm", "pptm", "dotm", "xltm", "xlam", "ppam",
+    "xll", "wll", "mdb", "mde", "ade", "adp",
+    // Active web content (SVG/HTML can carry scripts if opened directly)
+    "svg", "html", "htm", "xhtml", "mht", "mhtml",
 ];
+
+const MAX_PREVIEW_FILES: usize = 40;
+const MAX_PREVIEW_BYTES: u64 = 256 * 1024 * 1024;
 
 fn ext_of(name: &str) -> String {
     name.rsplit_once('.').map(|(_, e)| e.trim().to_lowercase()).unwrap_or_default()
@@ -327,10 +338,29 @@ fn expected_size(id: &str) -> u64 {
     expected_sizes().lock().unwrap().remove(id).unwrap_or(0)
 }
 
+fn evict_preview_cache() {
+    let mut map = preview_files().lock().unwrap();
+    let mut total: u64 = map.values().map(|(_, _, sz)| *sz).sum();
+    if map.len() <= MAX_PREVIEW_FILES && total <= MAX_PREVIEW_BYTES {
+        return;
+    }
+    let keys: Vec<String> = map.keys().cloned().collect();
+    for k in keys {
+        if map.len() <= MAX_PREVIEW_FILES && total <= MAX_PREVIEW_BYTES {
+            break;
+        }
+        if let Some((path, _, sz)) = map.remove(&k) {
+            total = total.saturating_sub(sz);
+            let _ = fs::remove_file(path);
+        }
+    }
+}
+
 /// Phone → PC: streams a requested file into the temporary preview cache (no Downloads clutter, no toast).
 pub async fn raw_reply(Extension(who): Extension<crate::Caller>, Query(q): Query<FileQ>, body: Body) -> StatusCode {
     let clean = clean_filename(&q.name);
     if !crate::valid_name(&clean) || is_blocked(&clean) {
+        expected_sizes().lock().unwrap().remove(&q.id);
         if let Some(tx) = pending_raw().lock().unwrap().remove(&q.id) {
             let _ = tx.send(Err("Blocked for safety".into()));
         }
@@ -338,6 +368,7 @@ pub async fn raw_reply(Extension(who): Extension<crate::Caller>, Query(q): Query
     }
     let dir = preview_dir();
     if fs::create_dir_all(&dir).is_err() {
+        expected_sizes().lock().unwrap().remove(&q.id);
         return StatusCode::INTERNAL_SERVER_ERROR;
     }
     let phone = crate::device_display_name(&who.0);
@@ -358,6 +389,7 @@ pub async fn raw_reply(Extension(who): Extension<crate::Caller>, Query(q): Query
     };
     crate::transfers::finish(tid, written, true);
     preview_files().lock().unwrap().insert(token.clone(), (path.clone(), clean, written));
+    evict_preview_cache();
     if let Some(tx) = pending_raw().lock().unwrap().remove(&q.id) {
         let _ = tx.send(Ok((token, path, written)));
     }
@@ -365,14 +397,21 @@ pub async fn raw_reply(Extension(who): Extension<crate::Caller>, Query(q): Query
 }
 
 async fn stream_to_file(path: &PathBuf, body: Body, track: Option<(u64, u64)>) -> Result<u64, String> {
-    let mut f = tokio::fs::File::create(path).await.map_err(|_| "Could not write temp file".to_string())?;
+    let f = tokio::fs::File::create(path).await.map_err(|_| "Could not write temp file".to_string())?;
+    let mut w = tokio::io::BufWriter::with_capacity(256 * 1024, f);
     let mut s = body.into_data_stream();
     let mut written: u64 = 0;
     let mut last_tick = std::time::Instant::now();
     while let Some(chunk) = s.next().await {
         match chunk {
-            Ok(b) if f.write_all(&b).await.is_ok() => {
-                written += b.len() as u64;
+            Ok(b) => {
+                written = written.saturating_add(b.len() as u64);
+                if written > crate::MAX_UPLOAD_BYTES {
+                    return Err("File exceeds 10 GiB safety limit".into());
+                }
+                if w.write_all(&b).await.is_err() {
+                    return Err("Transfer interrupted".into());
+                }
                 if let Some((tid, total)) = track {
                     if last_tick.elapsed() >= Duration::from_millis(80) {
                         crate::transfers::progress(tid, written, total);
@@ -386,7 +425,7 @@ async fn stream_to_file(path: &PathBuf, body: Body, track: Option<(u64, u64)>) -
     if let Some((tid, total)) = track {
         crate::transfers::progress(tid, written, total);
     }
-    f.flush().await.map_err(|_| "Flush failed".to_string())?;
+    w.flush().await.map_err(|_| "Flush failed".to_string())?;
     Ok(written)
 }
 
@@ -858,6 +897,12 @@ pub async fn api_preview_file(AxumPath(token): AxumPath<String>, req: Request) -
     res.headers_mut().insert(header::CONTENT_TYPE, header::HeaderValue::from_static(mime));
     res.headers_mut().insert("X-Content-Type-Options", header::HeaderValue::from_static("nosniff"));
     res.headers_mut().insert(header::CACHE_CONTROL, header::HeaderValue::from_static("no-store"));
+    if mime != "application/pdf" {
+        res.headers_mut().insert(
+            header::CONTENT_SECURITY_POLICY,
+            header::HeaderValue::from_static("sandbox; default-src 'none'"),
+        );
+    }
     Ok(res.map(Body::new).into_response())
 }
 

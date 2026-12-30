@@ -1137,7 +1137,11 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun safe(name: String) = name.replace('/', '_').replace('\\', '_')
+    private fun safe(name: String) = name
+        .replace('/', '_').replace('\\', '_')
+        .filter { !it.isISOControl() }
+        .trim()
+        .let { if (it.isEmpty() || it == "." || it == "..") "file" else it }
 
     /** Tap: open a folder, view a picture in the app, or hand any other file to a viewer app. */
     private fun tap(i: Int) {

@@ -102,6 +102,7 @@ pub fn routes() -> Router {
                 Err(e) => (StatusCode::BAD_REQUEST, e).into_response(),
             }
         }))
+        .route("/api/mic/level", get(|| async { Json(crate::mic::level_json()) }))
         .route("/api/mic/control", post(|cmd: String| async move {
             match cmd.trim() {
                 "start" => { crate::outbox::push_event("mic start".into()); StatusCode::NO_CONTENT }
@@ -192,6 +193,9 @@ async fn state() -> Json<serde_json::Value> {
             .and_then(|s| s.app_version_code)
             .map(|c| c < crate::LATEST_ANDROID_CODE)
             .unwrap_or(true);
+    let mic_devs = crate::mic::list_devices();
+    let mic_selected = crate::mic::selected_device_from(&mic_devs);
+    let mic_has_vb = mic_devs.iter().any(|d| d.is_virtual_cable);
     Json(json!({
         "laptop": laptop,
         "connected": connected, // "<phone> connected over <link>"
@@ -224,9 +228,9 @@ async fn state() -> Json<serde_json::Value> {
             "level": crate::mic::level(),
             "monitoring": crate::mic::monitoring(),
             "recording": crate::mic::recording(),
-            "selected": crate::mic::selected_device(),
-            "hasVirtualCable": crate::mic::has_virtual_cable(),
-            "devices": crate::mic::list_devices(),
+            "selected": mic_selected,
+            "hasVirtualCable": mic_has_vb,
+            "devices": mic_devs,
         },
         "version": env!("CARGO_PKG_VERSION"),
         "explorer": crate::explorer::status_json(),

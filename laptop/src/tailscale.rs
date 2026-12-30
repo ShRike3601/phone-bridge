@@ -117,7 +117,9 @@ pub fn stop_now() {
 /// it keeps working without that tray app (`--unattended`). `on = false` puts all of it back.
 pub fn set_managed(on: bool) -> Result<(), String> {
     let sid = user_sid().ok_or("could not read your Windows user id")?;
-    let ts = exe("tailscale.exe");
+    let esc = |s: String| s.replace('\'', "''");
+    let ts = esc(exe("tailscale.exe").display().to_string());
+    let ts_ipn = esc(exe("tailscale-ipn.exe").display().to_string());
     let script = if on {
         format!(
             "$ErrorActionPreference='Continue'; & '{ts}' set --unattended=true 2>$null; \
@@ -125,15 +127,13 @@ pub fn set_managed(on: bool) -> Result<(), String> {
              $sd = ((sc.exe sdshow Tailscale) -join '').Trim(); \
              if ($sd -notmatch '{sid}') {{ sc.exe sdset Tailscale ($sd -replace '^D:', 'D:(A;;RPWPLCLORC;;;{sid})') | Out-Null }}; \
              reg add 'HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\StartupFolder' /v Tailscale.lnk /t REG_BINARY /d 030000000000000000000000 /f | Out-Null; \
-             Stop-Process -Name tailscale-ipn -Force -ErrorAction SilentlyContinue; sc.exe stop Tailscale | Out-Null; exit 0",
-            ts = ts.display()
+             Stop-Process -Name tailscale-ipn -Force -ErrorAction SilentlyContinue; sc.exe stop Tailscale | Out-Null; exit 0"
         )
     } else {
         format!(
             "sc.exe config Tailscale start= auto | Out-Null; sc.exe start Tailscale | Out-Null; \
              reg add 'HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\StartupFolder' /v Tailscale.lnk /t REG_BINARY /d 020000000000000000000000 /f | Out-Null; \
-             Start-Process '{}'; exit 0",
-            exe("tailscale-ipn.exe").display()
+             Start-Process '{ts_ipn}'; exit 0"
         )
     };
     // Runs elevated after the user accepts Windows' prompt; the window stays hidden.

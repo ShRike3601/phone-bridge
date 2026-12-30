@@ -30,6 +30,7 @@ object WifiDirect {
     @Volatile private var failedAt = 0L
     /** Auto mode: after a failed join (laptop not in range), don't ask Android again for this long. */
     private const val RETRY_MS = 15 * 60_000L
+    private val MAC_RE = Regex("[0-9a-f]{2}(:[0-9a-f]{2}){5}")
 
     fun resetCooldown() { failedAt = 0L }
 
@@ -52,7 +53,7 @@ object WifiDirect {
     fun save(p: SharedPreferences, ssid: String?, pass: String?, bssid: String? = null): Boolean {
         if (!valid(ssid, pass)) return false
         val ed = p.edit().putString("wd_ssid", ssid)
-        val mac = bssid?.trim()?.lowercase()?.takeIf { it.matches(Regex("[0-9a-f]{2}(:[0-9a-f]{2}){5}")) }
+        val mac = bssid?.trim()?.lowercase()?.takeIf { it.matches(MAC_RE) }
         if (mac != null) ed.putString("wd_bssid", mac)
         ed.apply()
         Vault.putSecret(p, "wd_pass", pass!!)

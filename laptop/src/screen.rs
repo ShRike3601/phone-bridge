@@ -74,7 +74,7 @@ async fn read_frames(body: Body, mut each: impl FnMut(Bytes)) -> StatusCode {
     while let Some(Ok(chunk)) = s.next().await {
         buf.extend_from_slice(&chunk);
         while let Some(n) = next_len(&buf) {
-            if n > MAX_FRAME {
+            if n == 0 || n > MAX_FRAME {
                 return StatusCode::PAYLOAD_TOO_LARGE;
             }
             if buf.len() < 4 + n {

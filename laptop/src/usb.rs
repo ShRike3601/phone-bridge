@@ -52,7 +52,7 @@ pub fn watch(port: u16) {
                 crate::log(if ok { "USB link ready" } else { "USB link: adb reverse failed" });
             }
         }
-        std::thread::sleep(Duration::from_secs(2));
+        std::thread::sleep(Duration::from_secs(if devices.is_empty() { 6 } else { 2 }));
     }
 }
 

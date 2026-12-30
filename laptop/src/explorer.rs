@@ -382,7 +382,11 @@ fn start_watcher() {
             let mut offset = 0usize;
             while offset + std::mem::size_of::<FILE_NOTIFY_INFORMATION>() <= bytes_ret as usize {
                 let info = unsafe { &*(buf.as_ptr().add(offset) as *const FILE_NOTIFY_INFORMATION) };
-                let name_len = (info.FileNameLength as usize) / 2;
+                let name_bytes = info.FileNameLength as usize;
+                if offset + 12 + name_bytes > bytes_ret as usize {
+                    break;
+                }
+                let name_len = name_bytes / 2;
                 let name_slice = unsafe { std::slice::from_raw_parts(info.FileName.as_ptr(), name_len) };
                 let rel = String::from_utf16_lossy(name_slice);
                 let full = root.join(&rel);
@@ -422,33 +426,51 @@ fn handle_upsert(rt: &Handle, rel: &str, full: &Path) {
     if mode != "editor" {
         return;
     }
-    if full.is_dir() {
+    let Ok(meta) = fs::metadata(full) else { return };
+    if meta.is_dir() {
         let rt = rt.clone();
         let rel_key = rel.replace('\\', "/");
         std::thread::spawn(move || {
             if let Ok(raw) = rt.block_on(crate::pfs::request_mkdir(&tree, &parent_doc, &name)) {
                 if let Ok(v) = serde_json::from_str::<Value>(&raw) {
                     if let Some(id) = v.get("id").and_then(|x| x.as_str()) {
-                        state().lock().unwrap().dir_meta.insert(rel_key, (tree, id.to_string(), mode));
+                        let mut st = state().lock().unwrap();
+                        if st.dir_meta.len() > 2000 {
+                            st.dir_meta.clear();
+                        }
+                        st.dir_meta.insert(rel_key, (tree, id.to_string(), mode));
                     }
                 }
             }
         });
         return;
     }
-    if !full.is_file() {
+    if !meta.is_file() {
         return;
     }
     // Skip unhydrated cloud placeholders (recall-on-data-access attribute = 0x0040_0000).
-    if let Ok(meta) = fs::metadata(full) {
-        use std::os::windows::fs::MetadataExt;
-        if meta.file_attributes() & 0x0040_0000 != 0 {
-            return;
-        }
+    use std::os::windows::fs::MetadataExt;
+    if meta.file_attributes() & 0x0040_0000 != 0 {
+        return;
     }
+    // Coalesce burst modify events for the same file (500 ms debounce).
     let full_buf = full.to_path_buf();
+    let should_spawn = {
+        let mut st = state().lock().unwrap();
+        let now = Instant::now();
+        if st.suppress.get(&full_buf).is_some_and(|until| *until > now) {
+            false
+        } else {
+            st.suppress.insert(full_buf.clone(), now + Duration::from_millis(600));
+            true
+        }
+    };
+    if !should_spawn {
+        return;
+    }
     let rt = rt.clone();
     std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(500));
         let _ = rt.block_on(crate::pfs::request_put_path(&tree, &parent_doc, &name, full_buf, true, false));
     });
 }

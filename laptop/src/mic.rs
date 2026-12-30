@@ -7,9 +7,9 @@
 use std::{
     ffi::c_void,
     fs::File,
-    io::{Seek, SeekFrom, Write},
+    io::{BufWriter, Seek, SeekFrom, Write},
     sync::{
-        atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicUsize, Ordering},
         Mutex, OnceLock,
     },
 };
@@ -22,7 +22,7 @@ static LIVE: AtomicUsize = AtomicUsize::new(0);
 static LEVEL: AtomicU32 = AtomicU32::new(0); // 0..100 RMS meter
 static MONITOR: AtomicBool = AtomicBool::new(true);
 static RECORDING: AtomicBool = AtomicBool::new(false);
-static SELECTED_DEV: Mutex<Option<i32>> = Mutex::new(None); // None = auto (prefer VB-Cable else default -1)
+static SELECTED_DEV: AtomicI32 = AtomicI32::new(i32::MIN); // i32::MIN = auto (prefer VB-Cable else default -1)
 
 #[derive(Serialize, Clone)]
 pub struct AudioDevice {
@@ -31,8 +31,8 @@ pub struct AudioDevice {
     pub is_virtual_cable: bool,
 }
 
-fn recorder() -> &'static Mutex<Option<(File, u32, String)>> {
-    static R: OnceLock<Mutex<Option<(File, u32, String)>>> = OnceLock::new();
+fn recorder() -> &'static Mutex<Option<(BufWriter<File>, u32, String)>> {
+    static R: OnceLock<Mutex<Option<(BufWriter<File>, u32, String)>>> = OnceLock::new();
     R.get_or_init(|| Mutex::new(None))
 }
 
@@ -71,19 +71,34 @@ pub fn recording() -> bool {
     RECORDING.load(Ordering::Relaxed)
 }
 
-pub fn selected_device() -> i32 {
-    if let Some(id) = *SELECTED_DEV.lock().unwrap() {
-        return id;
+pub fn level_json() -> serde_json::Value {
+    serde_json::json!({
+        "active": active(),
+        "level": level(),
+        "recording": recording(),
+    })
+}
+
+pub fn selected_device_from(devices: &[AudioDevice]) -> i32 {
+    let cur = SELECTED_DEV.load(Ordering::Relaxed);
+    if cur != i32::MIN {
+        return cur;
     }
-    list_devices()
-        .into_iter()
-        .find(|d| d.is_virtual_cable)
-        .map(|d| d.id)
-        .unwrap_or(-1)
+    let picked = devices.iter().find(|d| d.is_virtual_cable).map(|d| d.id).unwrap_or(-1);
+    SELECTED_DEV.store(picked, Ordering::Relaxed);
+    picked
+}
+
+pub fn selected_device() -> i32 {
+    let cur = SELECTED_DEV.load(Ordering::Relaxed);
+    if cur != i32::MIN {
+        return cur;
+    }
+    selected_device_from(&list_devices())
 }
 
 pub fn set_device(id: i32) {
-    *SELECTED_DEV.lock().unwrap() = Some(id);
+    SELECTED_DEV.store(id, Ordering::Relaxed);
 }
 
 pub fn start_recording(rate: u32) -> Result<String, String> {
@@ -94,7 +109,7 @@ pub fn start_recording(rate: u32) -> Result<String, String> {
     let mut f = File::create(&target).map_err(|e| e.to_string())?;
     write_wav_header(&mut f, rate, 0).map_err(|e| e.to_string())?;
     let shown = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    *recorder().lock().unwrap() = Some((f, rate, shown.clone()));
+    *recorder().lock().unwrap() = Some((BufWriter::with_capacity(64 * 1024, f), rate, shown.clone()));
     RECORDING.store(true, Ordering::Relaxed);
     Ok(shown)
 }
@@ -111,7 +126,7 @@ pub fn stop_recording() -> Option<String> {
     Some(name)
 }
 
-fn write_wav_header(f: &mut File, rate: u32, data_len: u32) -> std::io::Result<()> {
+fn write_wav_header<W: Write>(f: &mut W, rate: u32, data_len: u32) -> std::io::Result<()> {
     let byte_rate = rate * 2;
     let mut h = [0u8; 44];
     h[0..4].copy_from_slice(b"RIFF");

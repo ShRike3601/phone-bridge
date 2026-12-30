@@ -28,6 +28,14 @@ class LinkService : Service() {
 
     override fun onBind(i: Intent?): IBinder? = null
 
+    override fun onCreate() {
+        super.onCreate()
+        getSystemService(NotificationManager::class.java).apply {
+            createNotificationChannel(NotificationChannel("link", "PC connection", NotificationManager.IMPORTANCE_LOW))
+            createNotificationChannel(NotificationChannel("received", "Files from PC", NotificationManager.IMPORTANCE_DEFAULT))
+        }
+    }
+
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
         val prefs = getSharedPreferences("pb", MODE_PRIVATE)
         if (i?.action == "off") {
@@ -180,10 +188,7 @@ class LinkService : Service() {
 
     private fun connected(host: String) = say("Connected · " + Links.name(host) + " · encrypted (TLS 1.3)", true)
 
-    private fun nm(): NotificationManager = getSystemService(NotificationManager::class.java).apply {
-        createNotificationChannel(NotificationChannel("link", "PC connection", NotificationManager.IMPORTANCE_LOW))
-        createNotificationChannel(NotificationChannel("received", "Files from PC", NotificationManager.IMPORTANCE_DEFAULT))
-    }
+    private fun nm(): NotificationManager = getSystemService(NotificationManager::class.java)
 
     private fun say(text: String, connected: Boolean) {
         lastText = text

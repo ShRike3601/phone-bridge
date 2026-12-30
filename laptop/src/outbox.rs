@@ -38,7 +38,8 @@ fn state() -> &'static (Mutex<Vec<Offer>>, broadcast::Sender<String>) {
 }
 
 fn line(o: &Offer) -> String {
-    format!("file {}\t{}\t{}", o.id, o.name, o.size)
+    let clean = o.name.replace(['\t', '\r', '\n'], "_");
+    format!("file {}\t{clean}\t{}", o.id, o.size)
 }
 
 /// Files to send for one picked path: itself, or every file under a folder (names keep the folder).
@@ -68,19 +69,24 @@ fn expand(p: &Path) -> Vec<(PathBuf, String)> {
 pub async fn send_local(body: String) -> StatusCode {
     let (offers, tx) = state();
     let target_name = crate::send_target().map(|h| crate::device_display_name(&h)).unwrap_or_else(|| "Phone".into());
+    // Collect file metadata outside the mutex so filesystem walks never stall SSE listeners.
+    let mut prepared = Vec::new();
+    for p in body.lines().filter(|l| !l.is_empty()) {
+        for (path, name) in expand(Path::new(p)) {
+            let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+            prepared.push((path, name, size));
+        }
+    }
     let mut n = 0;
     {
         let mut o = offers.lock().unwrap();
-        for p in body.lines().filter(|l| !l.is_empty()) {
-            for (path, name) in expand(Path::new(p)) {
-                let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-                let id = crate::random_token();
-                crate::transfers::start_offer(&id, &name, size, &target_name, Some(path.clone()));
-                let offer = Offer { id, path, name, size };
-                let _ = tx.send(line(&offer));
-                o.push(offer);
-                n += 1;
-            }
+        for (path, name, size) in prepared {
+            let id = crate::random_token();
+            crate::transfers::start_offer(&id, &name, size, &target_name, Some(path.clone()));
+            let offer = Offer { id, path, name, size };
+            let _ = tx.send(line(&offer));
+            o.push(offer);
+            n += 1;
         }
     }
     if n == 0 {
@@ -206,17 +212,28 @@ pub struct NameQ {
 /// its bytes, not its path, so they are copied into `drop\<random>\<name>` and offered like `send`.
 pub async fn drop_file(Query(q): Query<NameQ>, body: Body) -> StatusCode {
     use tokio::io::AsyncWriteExt;
-    let Some(name) = Path::new(&q.name).file_name() else { return StatusCode::BAD_REQUEST }; // no folders, no `..`
+    let Some(os_name) = Path::new(&q.name).file_name() else { return StatusCode::BAD_REQUEST }; // no folders, no `..`
+    let name = os_name.to_string_lossy().into_owned();
+    if !crate::valid_name(&name) {
+        return StatusCode::BAD_REQUEST;
+    }
     let dir = drops().join(crate::random_token());
-    let path = dir.join(name);
+    let path = dir.join(&name);
     let copy = async {
         tokio::fs::create_dir_all(&dir).await?;
-        let mut f = tokio::fs::File::create(&path).await?;
+        let f = tokio::fs::File::create(&path).await?;
+        let mut w = tokio::io::BufWriter::with_capacity(256 * 1024, f);
         let mut s = body.into_data_stream();
+        let mut total: u64 = 0;
         while let Some(c) = s.next().await {
-            f.write_all(&c.map_err(std::io::Error::other)?).await?;
+            let chunk = c.map_err(std::io::Error::other)?;
+            total = total.saturating_add(chunk.len() as u64);
+            if total > crate::MAX_UPLOAD_BYTES {
+                return Err(std::io::Error::other("file too large"));
+            }
+            w.write_all(&chunk).await?;
         }
-        f.flush().await
+        w.flush().await
     };
     if copy.await.is_err() {
         let _ = tokio::fs::remove_dir_all(&dir).await; // cancelled or disk full: leave nothing behind

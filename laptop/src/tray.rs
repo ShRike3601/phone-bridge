@@ -347,6 +347,7 @@ unsafe fn act(h: HWND, cmd: usize) {
         QUIT => {
             let _ = Shell_NotifyIconW(NIM_DELETE, &icon_data(h));
             log("quit from the tray");
+            crate::pfs::clear_preview_cache();
             crate::tailscale::stop_now();
             std::process::exit(0);
         }

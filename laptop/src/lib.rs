@@ -27,8 +27,9 @@ use tower::ServiceExt;
 
 pub const SERVICE_TYPE: &str = "_phonebridge._tcp.local.";
 pub const PAIR_SECONDS: u64 = 300;
-pub const LATEST_ANDROID_CODE: u32 = 16;
-pub const LATEST_ANDROID_VERSION: &str = "1.6.0";
+pub const LATEST_ANDROID_CODE: u32 = 17;
+pub const LATEST_ANDROID_VERSION: &str = "1.6.1";
+pub const MAX_UPLOAD_BYTES: u64 = 10 * 1024 * 1024 * 1024; // 10 GiB safety cap against runaway uploads
 pub const ANDROID_APK_URL: &str = "https://github.com/ShRike3601/phone-bridge/releases/latest/download/PhoneBridgeLink.apk";
 
 pub mod cam;
@@ -52,10 +53,14 @@ pub mod wifidirect;
 mod window;
 
 pub fn state_dir() -> PathBuf {
-    let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| ".".into());
-    let d = base.join("phone-bridge");
-    let _ = fs::create_dir_all(&d);
-    d
+    static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| {
+        let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| ".".into());
+        let d = base.join("phone-bridge");
+        let _ = fs::create_dir_all(&d);
+        d
+    })
+    .clone()
 }
 
 /// This PC's reachable IPv4 addresses: home/office LAN first, then VPNs and Tailscale (`100.64.0.0/10`).
@@ -115,7 +120,7 @@ pub fn open_window(url: &str) {
         .find(|p| p.is_file());
     let r = match edge {
         Some(e) => std::process::Command::new(e).arg(format!("--app={url}")).creation_flags(NO_WINDOW).spawn(),
-        None => std::process::Command::new("cmd").args(["/C", "start", "", url]).creation_flags(NO_WINDOW).spawn(),
+        None => std::process::Command::new("rundll32.exe").args(["url.dll,FileProtocolHandler", url]).creation_flags(NO_WINDOW).spawn(),
     };
     if r.is_err() {
         log("could not open the screen viewer");
@@ -286,6 +291,9 @@ fn reg(args: &[&str]) -> bool {
 /// `page` picks a section: "" (home) or e.g. "#pair".
 pub fn open_panel(page: &str) -> Result<(), String> {
     let base = fs::read_to_string(state_dir().join("local.url")).map_err(|_| "Phone Bridge Link is not running".to_string())?;
+    if !base.starts_with("http://127.0.0.1:") {
+        return Err("local.url looks wrong; restart Phone Bridge Link".into());
+    }
     window::open(format!("{base}app{page}"));
     Ok(())
 }
@@ -314,9 +322,20 @@ impl Config {
     /// Creates config.json with defaults on first run; never overwrites a file the user edited.
     pub fn load() -> Result<Config, String> {
         let p = state_dir().join("config.json");
-        match fs::read_to_string(&p) {
+        type Stamp = (Option<SystemTime>, u64);
+        static CACHE: std::sync::OnceLock<std::sync::Mutex<Option<(Stamp, Config)>>> = std::sync::OnceLock::new();
+        let meta = fs::metadata(&p).ok();
+        let stamp: Stamp = meta.as_ref().map(|m| (m.modified().ok(), m.len())).unwrap_or((None, 0));
+        if meta.is_some() {
+            if let Some((s, c)) = CACHE.get_or_init(Default::default).lock().unwrap().as_ref() {
+                if *s == stamp {
+                    return Ok(Config { port: c.port, roots: c.roots.clone(), read_only: c.read_only.clone() });
+                }
+            }
+        }
+        let cfg = match fs::read_to_string(&p) {
             // Strip a BOM: Windows PowerShell 5 and some editors add one.
-            Ok(s) => serde_json::from_str(s.trim_start_matches('\u{feff}')).map_err(|e| format!("bad {}: {e}", p.display())),
+            Ok(s) => serde_json::from_str::<Config>(s.trim_start_matches('\u{feff}')).map_err(|e| format!("bad {}: {e}", p.display()))?,
             Err(_) => {
                 // Personal folders only, not the whole profile: AppData/.ssh hold secrets.
                 let home = PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default());
@@ -327,9 +346,13 @@ impl Config {
                     .collect();
                 let c = Config { port: 47321, roots, read_only: Vec::new() };
                 fs::write(&p, serde_json::to_string_pretty(&c).unwrap()).map_err(|e| e.to_string())?;
-                Ok(c)
+                c
             }
-        }
+        };
+        let meta2 = fs::metadata(&p).ok();
+        let stamp2: Stamp = meta2.as_ref().map(|m| (m.modified().ok(), m.len())).unwrap_or((None, 0));
+        *CACHE.get_or_init(Default::default).lock().unwrap() = Some((stamp2, Config { port: cfg.port, roots: cfg.roots.clone(), read_only: cfg.read_only.clone() }));
+        Ok(cfg)
     }
 }
 
@@ -533,10 +556,26 @@ async fn status_update(axum::Extension(who): axum::Extension<Caller>, Json(mut s
 pub struct Caller(pub String);
 
 pub fn load_devices() -> Vec<Device> {
-    fs::read_to_string(state_dir().join("devices.json"))
+    let p = state_dir().join("devices.json");
+    type Stamp = (Option<SystemTime>, u64);
+    static CACHE: std::sync::OnceLock<std::sync::Mutex<Option<(Stamp, Vec<Device>)>>> = std::sync::OnceLock::new();
+    let meta = fs::metadata(&p).ok();
+    let Some(m) = meta else {
+        return Vec::new();
+    };
+    let stamp: Stamp = (m.modified().ok(), m.len());
+    let cache = CACHE.get_or_init(Default::default);
+    if let Some((s, list)) = cache.lock().unwrap().as_ref() {
+        if *s == stamp {
+            return list.clone();
+        }
+    }
+    let list: Vec<Device> = fs::read_to_string(&p)
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    *cache.lock().unwrap() = Some((stamp, list.clone()));
+    list
 }
 
 pub fn save_devices(d: &[Device]) -> std::io::Result<()> {
@@ -593,6 +632,7 @@ pub async fn serve() -> Result<(), String> {
     explorer::start(tokio::runtime::Handle::current());
 
     let app = Router::new()
+        .route("/ping", get(|| async { StatusCode::NO_CONTENT }))
         .route("/roots", get(roots))
         // The phone learns new addresses here (e.g. Tailscale installed after pairing) so it can reach us from anywhere.
         .route("/addrs", get(|| async { local_ipv4s().map(Json).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR) }))
@@ -693,6 +733,9 @@ struct PairReq {
 }
 
 async fn pair(Json(r): Json<PairReq>) -> Result<Json<serde_json::Value>, StatusCode> {
+    if *paused().borrow() {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
     // Claim the one-time code first: of two attempts at once only one rename succeeds.
     let p = state_dir().join(format!("pending-{}.json", &random_token()[..10]));
     fs::rename(state_dir().join("pending.json"), &p).map_err(|_| StatusCode::FORBIDDEN)?;
@@ -710,7 +753,8 @@ async fn pair(Json(r): Json<PairReq>) -> Result<Json<serde_json::Value>, StatusC
     }
     let token = random_token();
     let mut devs = load_devices();
-    let name: String = r.name.chars().take(64).collect();
+    let name: String = clean_label(&r.name, 64);
+    let name = if name.is_empty() { "Phone".into() } else { name };
     // shortcut: a phone pairing again is matched by name and replaces its old entry (keeping its place
     // as the "Send to my phone" target); two phones of the same model would need `revoke` to tell apart.
     match devs.iter_mut().find(|d| d.name == name) {
@@ -772,14 +816,24 @@ fn resolve_child(p: &str) -> Result<PathBuf, StatusCode> {
     Ok(c)
 }
 
-/// A plain Windows file name: no path parts, no reserved characters.
+/// A plain Windows file name: no path parts, no reserved characters, no DOS device names.
 fn valid_name(n: &str) -> bool {
-    !n.is_empty()
-        && n.len() <= 255
-        && n != "."
-        && n != ".."
-        && !n.ends_with(['.', ' '])
-        && !n.chars().any(|c| c < ' ' || r#"<>:"/\|?*"#.contains(c))
+    if n.is_empty()
+        || n.len() > 255
+        || n == "."
+        || n == ".."
+        || n.ends_with(['.', ' '])
+        || n.chars().any(|c| c < ' ' || r#"<>:"/\|?*"#.contains(c))
+    {
+        return false;
+    }
+    let stem = n.split('.').next().unwrap_or(n).to_ascii_uppercase();
+    !matches!(
+        stem.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL"
+            | "COM1" | "COM2" | "COM3" | "COM4" | "COM5" | "COM6" | "COM7" | "COM8" | "COM9"
+            | "LPT1" | "LPT2" | "LPT3" | "LPT4" | "LPT5" | "LPT6" | "LPT7" | "LPT8" | "LPT9"
+    )
 }
 
 #[derive(Deserialize)]

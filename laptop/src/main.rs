@@ -82,9 +82,10 @@ fn install() -> Result<(), String> {
         eprintln!("warning: could not add \"Send to my phone\" to the right-click menu");
     }
     // Start menu "Phone Bridge Link": opens its window, starting it first if it was quit.
+    let esc = |s: String| s.replace('\'', "''");
     let lnk = start_menu_link()?;
     let ps = format!("$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{}');$s.TargetPath='{}';$s.Arguments='open';$s.IconLocation='{}';$s.Description='Phone Bridge Link';$s.Save()",
-        lnk.display(), exe.display(), icon.display());
+        esc(lnk.display().to_string()), esc(exe.display().to_string()), esc(icon.display().to_string()));
     if !Command::new("powershell").args(["-NoProfile", "-Command", &ps]).output().is_ok_and(|o| o.status.success()) {
         eprintln!("warning: could not add Phone Bridge Link to the Start menu");
     }

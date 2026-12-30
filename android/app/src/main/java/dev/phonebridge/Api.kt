@@ -18,7 +18,30 @@ import javax.net.ssl.X509TrustManager
  * never the phone's default one; if the group isn't joined they fail at once.
  */
 class Api(fingerprint: String, private val token: String?, private val port: Int) {
-    private val ssl = SSLContext.getInstance("TLS").apply { init(null, arrayOf(Pin(fingerprint)), null) }.socketFactory
+    private val ssl: javax.net.ssl.SSLSocketFactory = factoryFor(fingerprint)
+
+    companion object {
+        private val sslCache = java.util.concurrent.ConcurrentHashMap<String, javax.net.ssl.SSLSocketFactory>()
+        private fun factoryFor(fp: String): javax.net.ssl.SSLSocketFactory = sslCache.getOrPut(fp) {
+            val base = SSLContext.getInstance("TLSv1.3").apply { init(null, arrayOf(Pin(fp)), null) }.socketFactory
+            object : javax.net.ssl.SSLSocketFactory() {
+                private fun tls13(s: java.net.Socket): java.net.Socket {
+                    if (s is javax.net.ssl.SSLSocket) {
+                        val supported = s.supportedProtocols
+                        if ("TLSv1.3" in supported) s.enabledProtocols = arrayOf("TLSv1.3")
+                    }
+                    return s
+                }
+                override fun getDefaultCipherSuites() = base.defaultCipherSuites
+                override fun getSupportedCipherSuites() = base.supportedCipherSuites
+                override fun createSocket(s: java.net.Socket?, host: String?, port: Int, autoClose: Boolean) = tls13(base.createSocket(s, host, port, autoClose))
+                override fun createSocket(host: String?, port: Int) = tls13(base.createSocket(host, port))
+                override fun createSocket(host: String?, port: Int, localHost: java.net.InetAddress?, localPort: Int) = tls13(base.createSocket(host, port, localHost, localPort))
+                override fun createSocket(host: java.net.InetAddress?, port: Int) = tls13(base.createSocket(host, port))
+                override fun createSocket(addr: java.net.InetAddress?, port: Int, localAddr: java.net.InetAddress?, localPort: Int) = tls13(base.createSocket(addr, port, localAddr, localPort))
+            }
+        }
+    }
 
     fun conn(host: String, path: String, method: String = "GET", body: String? = null, timeout: Int = 5000, from: Long = 0, read: Int = 30_000): HttpsURLConnection {
         val c = open(host, path)
@@ -63,7 +86,14 @@ class Api(fingerprint: String, private val token: String?, private val port: Int
 
     fun get(host: String, path: String) = conn(host, path).inputStream.bufferedReader().use { it.readText() }
     fun post(host: String, path: String, body: String) = conn(host, path, "POST", body).inputStream.bufferedReader().use { it.readText() }
-    fun ping(host: String, timeout: Int = if (Links.isInternet(host)) 5000 else 1500) = try { conn(host, "/roots", timeout = timeout).disconnect(); true } catch (e: Exception) { false }
+    fun ping(host: String, timeout: Int = if (Links.isInternet(host)) 5000 else 1500) = try {
+        val c = open(host, "/ping")
+        c.connectTimeout = timeout; c.readTimeout = timeout; c.requestMethod = "GET"
+        token?.let { c.setRequestProperty("Authorization", "Bearer $it") }
+        val ok = c.responseCode in 200..299
+        c.disconnect()
+        ok
+    } catch (e: Exception) { false }
 
     private class Pin(private val fp: String) : X509TrustManager {
         override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {

@@ -10,8 +10,8 @@ android {
         applicationId = "dev.phonebridge"
         minSdk = 29
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.6.0"
+        versionCode = 17
+        versionName = "1.6.1"
     }
     // Release key: outside the project, in ~/.gradle/gradle.properties (pbKeystore, pbKeyPassword).
     // Keep a backup of it: without it, friends' phones can't take updates (Android checks the key).

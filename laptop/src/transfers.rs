@@ -113,9 +113,10 @@ pub fn start_offer(offer_id: &str, name: &str, size: u64, phone: &str, local_pat
 }
 
 pub fn set_path(id: u64, path: std::path::PathBuf) {
+    let exists = path.exists();
     let mut b = log_buf().lock().unwrap();
     if let Some(t) = b.iter_mut().find(|x| x.id == id) {
-        t.can_locate = path.exists();
+        t.can_locate = exists;
         t.local_path = Some(path);
     }
 }
