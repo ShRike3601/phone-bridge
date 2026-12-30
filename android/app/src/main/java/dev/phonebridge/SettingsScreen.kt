@@ -35,18 +35,94 @@ fun MainActivity.settingsView(): View {
                 else "Turned on when your PC is out of reach at home, off when you're back",
                 end = switch(Tailscale.auto(this))) { prefs.edit().putBoolean("ts_auto", !Tailscale.auto(this)).apply(); if (!Tailscale.auto(this)) Tailscale.home(this); go("settings") },
         )
+        fun pillBadge(text: String, fg: Int, bg: Int) = monoLabel(text, 10f, fg, bold = true).apply {
+            setPadding(dp(9), dp(4), dp(9), dp(4))
+            background = rounded(bg, 99, strokeColor = fg, strokeWidthDp = 1)
+            setOnClickListener(null)
+            isClickable = false
+            isFocusable = false
+        }
         val shared = PhoneShare.listTrees(this)
         val shareRows = mutableListOf<View>()
-        shared.forEach { (uriStr, label) ->
-            shareRows.add(row(label, "Shared with PC · tap to remove", col(R.color.text)) {
+        val allGranted = PhoneShare.hasAllFilesPermission()
+        val allPref = PhoneShare.allMode(this)
+        val allEff = PhoneShare.effectiveAllMode(this)
+        val allSub = when {
+            allEff == "editor" -> "Editor · PC can view, upload, rename & delete"
+            allEff == "viewer" -> "Viewer · PC can view & download only"
+            allPref != "off" && !allGranted -> "Tap to grant Android's all files permission"
+            else -> "Off · share only folders you pick below"
+        }
+        val allBadge = pillBadge(
+            when (allEff) { "editor" -> "EDITOR"; "viewer" -> "VIEWER"; else -> "OFF" },
+            when (allEff) { "editor" -> col(R.color.good); "viewer" -> col(R.color.slot_files); else -> col(R.color.sub) },
+            when (allEff) { "editor" -> col(R.color.good_bg); "viewer" -> col(R.color.slot_files_bg); else -> col(R.color.bg_stone) }
+        )
+        shareRows.add(row("All files access", allSub, end = allBadge) {
+            val opts = arrayOf(
+                "Off (only shared folders)",
+                "Viewer (read-only)",
+                "Editor (read, upload, rename & delete)"
+            )
+            val checked = when (allPref) { "viewer" -> 1; "editor" -> 2; else -> 0 }
+            AlertDialog.Builder(this)
+                .setTitle("All files access")
+                .setSingleChoiceItems(opts, checked) { dlg, which ->
+                    dlg.dismiss()
+                    val m = when (which) { 1 -> "viewer"; 2 -> "editor"; else -> "off" }
+                    PhoneShare.setAllMode(this, m)
+                    if (m != "off" && !PhoneShare.hasAllFilesPermission()) {
+                        toast("Turn on 'Allow access to manage all files' for Phone Bridge Link")
+                        openAllFilesPermission()
+                    }
+                    go("settings")
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        })
+        shared.forEach { tree ->
+            val badge = pillBadge(
+                if (tree.mode == "editor") "EDITOR" else "VIEWER",
+                if (tree.mode == "editor") col(R.color.good) else col(R.color.slot_files),
+                if (tree.mode == "editor") col(R.color.good_bg) else col(R.color.slot_files_bg)
+            )
+            val desc = if (tree.mode == "editor") "Editor · read, upload, rename & delete" else "Viewer · read-only access"
+            shareRows.add(row(tree.name, desc, col(R.color.text), end = badge) {
+                val opts = arrayOf(
+                    "Viewer (read-only)",
+                    "Editor (read, upload, rename & delete)",
+                    "Stop sharing"
+                )
                 AlertDialog.Builder(this)
-                    .setMessage("Stop sharing \"$label\" with your PC?")
-                    .setPositiveButton("Remove") { _, _ -> PhoneShare.removeTree(this, uriStr); go("settings") }
+                    .setTitle(tree.name)
+                    .setItems(opts) { _, which ->
+                        when (which) {
+                            0 -> { PhoneShare.setTreeMode(this, tree.uri, "viewer"); go("settings") }
+                            1 -> {
+                                if (PhoneShare.setTreeMode(this, tree.uri, "editor")) {
+                                    toast("${tree.name} set to Editor")
+                                    go("settings")
+                                } else {
+                                    toast("Pick \"${tree.name}\" again to grant Editor (write) access")
+                                    pickShareFolder("editor")
+                                }
+                            }
+                            2 -> { PhoneShare.removeTree(this, tree.uri); go("settings") }
+                        }
+                    }
                     .setNegativeButton("Cancel", null)
                     .show()
             })
         }
-        shareRows.add(row("Add folder to share with PC", "Pick a folder like DCIM or Downloads", col(R.color.slot_files)) { pickShareFolder() })
+        shareRows.add(row("Add folder to share with PC", "Pick a folder like DCIM or Downloads", col(R.color.slot_files)) {
+            AlertDialog.Builder(this)
+                .setTitle("Share folder access")
+                .setItems(arrayOf("Viewer (read-only)", "Editor (read, upload, rename & delete)")) { _, which ->
+                    pickShareFolder(if (which == 1) "editor" else "viewer")
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        })
         section("Folders shared with PC", *shareRows.toTypedArray())
 
         section("Privacy",

@@ -158,7 +158,7 @@ fn state() -> &'static (Mutex<Ctrl>, Condvar) {
 }
 
 fn want(c: &Ctrl, now: Instant, paired: bool) -> bool {
-    !c.paused && paired && (c.manual || c.clients > 0 || c.lease_until.is_some_and(|t| now < t))
+    !c.paused && (c.lease_until.is_some_and(|t| now < t) || (paired && (c.manual || c.clients > 0)))
 }
 
 pub fn is_manual() -> bool {
@@ -187,6 +187,20 @@ pub fn client(up: bool) {
             c.lease_until = Some(Instant::now() + Duration::from_secs(60));
         }
     }
+    cv.notify_all();
+}
+
+/// Starts the Wi-Fi Direct group briefly while a pairing QR code is open so new phones can pair
+/// even with no router or on an isolated mobile hotspot.
+pub fn ensure_for_pairing() {
+    if *crate::paused().borrow() {
+        return;
+    }
+    let (m, cv) = state();
+    let mut c = m.lock().unwrap();
+    c.lease_until = Some(Instant::now() + Duration::from_secs(crate::PAIR_SECONDS));
+    c.last_err = None;
+    c.paused = false;
     cv.notify_all();
 }
 

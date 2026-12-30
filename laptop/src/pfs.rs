@@ -131,6 +131,84 @@ fn pending_thumb() -> &'static Mutex<HashMap<String, oneshot::Sender<Result<Vec<
     M.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// Temporary sources waiting to be pulled by the phone during a `pfs put` upload (`GET /pfs/upload?id=`).
+/// `(path, mime, delete_after, transfer_id)`
+fn upload_sources() -> &'static Mutex<HashMap<String, (PathBuf, String, bool, Option<u64>)>> {
+    static M: OnceLock<Mutex<HashMap<String, (PathBuf, String, bool, Option<u64>)>>> = OnceLock::new();
+    M.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Phone → PC: downloads a queued PC-to-phone file upload (`GET /pfs/upload?id=`).
+pub async fn upload_source(Query(q): Query<IdQ>) -> Result<Response, StatusCode> {
+    let (path, mime, del_after, tid) = upload_sources()
+        .lock()
+        .unwrap()
+        .remove(&q.id)
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let meta = fs::metadata(&path).map_err(|_| StatusCode::NOT_FOUND)?;
+    let total = meta.len();
+    let file = tokio::fs::File::open(&path).await.map_err(|_| StatusCode::NOT_FOUND)?;
+    let reader = tokio_util_stream(file, path, del_after, tid, total);
+    Ok((
+        [
+            (header::CONTENT_TYPE, mime),
+            (header::CONTENT_LENGTH, total.to_string()),
+        ],
+        Body::from_stream(reader),
+    )
+        .into_response())
+}
+
+fn tokio_util_stream(
+    file: tokio::fs::File,
+    path: PathBuf,
+    del_after: bool,
+    tid: Option<u64>,
+    total: u64,
+) -> impl futures_util::Stream<Item = Result<bytes::Bytes, std::io::Error>> {
+    futures_util::stream::unfold(
+        (file, 0u64, std::time::Instant::now(), path, del_after, tid, total, false),
+        |(mut f, mut sent, mut last_tick, p, del, tid, total, done)| async move {
+            use tokio::io::AsyncReadExt;
+            if done {
+                return None;
+            }
+            let mut buf = vec![0u8; 64 * 1024];
+            match f.read(&mut buf).await {
+                Ok(0) => {
+                    if let Some(id) = tid {
+                        crate::transfers::finish(id, sent, true);
+                    }
+                    if del {
+                        let _ = fs::remove_file(&p);
+                    }
+                    None
+                }
+                Ok(n) => {
+                    buf.truncate(n);
+                    sent += n as u64;
+                    if let Some(id) = tid {
+                        if last_tick.elapsed() >= Duration::from_millis(80) {
+                            crate::transfers::progress(id, sent, total);
+                            last_tick = std::time::Instant::now();
+                        }
+                    }
+                    Some((Ok(bytes::Bytes::from(buf)), (f, sent, last_tick, p, del, tid, total, false)))
+                }
+                Err(e) => {
+                    if let Some(id) = tid {
+                        crate::transfers::finish(id, sent, false);
+                    }
+                    if del {
+                        let _ = fs::remove_file(&p);
+                    }
+                    Some((Err(e), (f, sent, last_tick, p, del, tid, total, true)))
+                }
+            }
+        },
+    )
+}
+
 fn thumb_cache_dir() -> PathBuf {
     preview_dir().join("thumbs")
 }
@@ -168,6 +246,14 @@ pub async fn reply(Query(q): Query<IdQ>, body: String) -> StatusCode {
 /// Phone → PC: error reply for a `pfs` request.
 pub async fn error(Query(q): Query<IdQ>, body: String) -> StatusCode {
     let msg: String = body.chars().take(200).collect();
+    if let Some((path, _, del, tid)) = upload_sources().lock().unwrap().remove(&q.id) {
+        if let Some(id) = tid {
+            crate::transfers::finish(id, 0, false);
+        }
+        if del {
+            let _ = fs::remove_file(&path);
+        }
+    }
     if let Some(tx) = pending_json().lock().unwrap().remove(&q.id) {
         let _ = tx.send(Err(msg.clone()));
     }
@@ -314,22 +400,31 @@ fn clean_filename(name: &str) -> String {
     s.trim().trim_end_matches(['.', ' ']).to_string()
 }
 
-/// Asks the connected phone for its shared folder list (`GET /api/phone/roots`).
-pub async fn api_roots() -> Response {
+/// Asks the connected phone for its shared folder list (reusable by panel API and Explorer sync).
+pub async fn request_roots() -> Result<String, String> {
     if !crate::outbox::has_listener() {
-        return (StatusCode::SERVICE_UNAVAILABLE, "Phone is not connected").into_response();
+        return Err("Phone is not connected".into());
     }
     let id = crate::random_token()[..12].to_string();
     let (tx, rx) = oneshot::channel();
     pending_json().lock().unwrap().insert(id.clone(), tx);
     crate::outbox::push_event(format!("pfs {id}\troots"));
     match tokio::time::timeout(Duration::from_secs(10), rx).await {
-        Ok(Ok(Ok(raw))) => ([(header::CONTENT_TYPE, "application/json")], raw).into_response(),
-        Ok(Ok(Err(e))) => (StatusCode::BAD_GATEWAY, e).into_response(),
+        Ok(Ok(Ok(raw))) => Ok(raw),
+        Ok(Ok(Err(e))) => Err(e),
         _ => {
             pending_json().lock().unwrap().remove(&id);
-            (StatusCode::GATEWAY_TIMEOUT, "Phone did not respond (update the Android app to v1.4.0+)").into_response()
+            Err("Phone did not respond (update the Android app to v1.6.0+)".into())
         }
+    }
+}
+
+/// Asks the connected phone for its shared folder list (`GET /api/phone/roots`).
+pub async fn api_roots() -> Response {
+    match request_roots().await {
+        Ok(raw) => ([(header::CONTENT_TYPE, "application/json")], raw).into_response(),
+        Err(e) if e == "Phone is not connected" => (StatusCode::SERVICE_UNAVAILABLE, e).into_response(),
+        Err(e) => (StatusCode::GATEWAY_TIMEOUT, e).into_response(),
     }
 }
 
@@ -340,24 +435,265 @@ pub struct ListReq {
     pub doc: String,
 }
 
-/// Asks the connected phone to list one folder (`POST /api/phone/list`).
-pub async fn api_list(Json(r): Json<ListReq>) -> Response {
+/// Asks the connected phone to list one folder (reusable by panel API and Explorer sync).
+pub async fn request_list(tree: &str, doc: &str) -> Result<String, String> {
     if !crate::outbox::has_listener() {
-        return (StatusCode::SERVICE_UNAVAILABLE, "Phone is not connected").into_response();
+        return Err("Phone is not connected".into());
     }
     let id = crate::random_token()[..12].to_string();
     let (tx, rx) = oneshot::channel();
     pending_json().lock().unwrap().insert(id.clone(), tx);
-    let tree = r.tree.replace(['\t', '\r', '\n'], "");
-    let doc = r.doc.replace(['\t', '\r', '\n'], "");
+    let tree = tree.replace(['\t', '\r', '\n'], "");
+    let doc = doc.replace(['\t', '\r', '\n'], "");
     crate::outbox::push_event(format!("pfs {id}\tlist\t{tree}\t{doc}"));
     match tokio::time::timeout(Duration::from_secs(12), rx).await {
-        Ok(Ok(Ok(raw))) => ([(header::CONTENT_TYPE, "application/json")], raw).into_response(),
-        Ok(Ok(Err(e))) => (StatusCode::BAD_GATEWAY, e).into_response(),
+        Ok(Ok(Ok(raw))) => Ok(raw),
+        Ok(Ok(Err(e))) => Err(e),
         _ => {
             pending_json().lock().unwrap().remove(&id);
-            (StatusCode::GATEWAY_TIMEOUT, "Phone did not respond").into_response()
+            Err("Phone did not respond".into())
         }
+    }
+}
+
+/// Asks the connected phone to list one folder (`POST /api/phone/list`).
+pub async fn api_list(Json(r): Json<ListReq>) -> Response {
+    match request_list(&r.tree, &r.doc).await {
+        Ok(raw) => ([(header::CONTENT_TYPE, "application/json")], raw).into_response(),
+        Err(e) if e == "Phone is not connected" => (StatusCode::SERVICE_UNAVAILABLE, e).into_response(),
+        Err(e) => (StatusCode::BAD_GATEWAY, e).into_response(),
+    }
+}
+
+/// Pulls a file from the phone into the temp preview cache (reused by Explorer hydration).
+pub async fn request_fetch_temp(tree: &str, doc: &str, name: &str, size: u64) -> Result<(String, PathBuf, u64), String> {
+    if is_blocked(name) {
+        return Err("Blocked executable format".into());
+    }
+    if !crate::outbox::has_listener() {
+        return Err("Phone is not connected".into());
+    }
+    let id = crate::random_token()[..12].to_string();
+    let (tx, rx) = oneshot::channel();
+    if size > 0 {
+        expected_sizes().lock().unwrap().insert(id.clone(), size);
+    }
+    pending_raw().lock().unwrap().insert(id.clone(), tx);
+    let tree = tree.replace(['\t', '\r', '\n'], "");
+    let doc = doc.replace(['\t', '\r', '\n'], "");
+    let name = name.replace(['\t', '\r', '\n'], "");
+    crate::outbox::push_event(format!("pfs {id}\traw\t{tree}\t{doc}\t{name}"));
+    match tokio::time::timeout(Duration::from_secs(300), rx).await {
+        Ok(Ok(res)) => res,
+        _ => {
+            pending_raw().lock().unwrap().remove(&id);
+            expected_sizes().lock().unwrap().remove(&id);
+            Err("Timed out fetching file from phone".into())
+        }
+    }
+}
+
+/// Sends a local file into an Editor-enabled phone folder (reused by panel upload & Explorer writeback).
+pub async fn request_put_path(
+    tree: &str,
+    parent_doc: &str,
+    name: &str,
+    path: PathBuf,
+    overwrite: bool,
+    delete_after: bool,
+) -> Result<String, String> {
+    if !crate::outbox::has_listener() {
+        if delete_after {
+            let _ = fs::remove_file(&path);
+        }
+        return Err("Phone is not connected".into());
+    }
+    let clean = clean_filename(name);
+    if !crate::valid_name(&clean) {
+        if delete_after {
+            let _ = fs::remove_file(&path);
+        }
+        return Err("Invalid filename".into());
+    }
+    let size = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+    let tid = crate::transfers::start("up", &clean, size, "Phone", "active");
+    let id = crate::random_token()[..12].to_string();
+    let (tx, rx) = oneshot::channel();
+    let mime = mime_for(&clean).to_string();
+    upload_sources().lock().unwrap().insert(id.clone(), (path.clone(), mime, delete_after, Some(tid)));
+    pending_json().lock().unwrap().insert(id.clone(), tx);
+    let tree = tree.replace(['\t', '\r', '\n'], "");
+    let parent_doc = parent_doc.replace(['\t', '\r', '\n'], "");
+    let name_clean = clean.replace(['\t', '\r', '\n'], "");
+    let ov = if overwrite { "1" } else { "0" };
+    crate::outbox::push_event(format!("pfs {id}\tput\t{tree}\t{parent_doc}\t{name_clean}\t{ov}"));
+    let res = match tokio::time::timeout(Duration::from_secs(300), rx).await {
+        Ok(Ok(Ok(raw))) => Ok(raw),
+        Ok(Ok(Err(e))) => Err(e),
+        _ => {
+            pending_json().lock().unwrap().remove(&id);
+            Err("Timed out uploading file to phone".into())
+        }
+    };
+    if let Some((p, _, del, t)) = upload_sources().lock().unwrap().remove(&id) {
+        if let Some(tid_left) = t {
+            crate::transfers::finish(tid_left, 0, false);
+        }
+        if del {
+            let _ = fs::remove_file(p);
+        }
+    }
+    if res.is_ok() {
+        crate::transfers::finish(tid, size, true);
+        if !delete_after {
+            crate::transfers::set_path(tid, path);
+        }
+    } else {
+        crate::transfers::finish(tid, 0, false);
+    }
+    res
+}
+
+pub async fn request_mkdir(tree: &str, parent_doc: &str, name: &str) -> Result<String, String> {
+    if !crate::outbox::has_listener() {
+        return Err("Phone is not connected".into());
+    }
+    let clean = clean_filename(name);
+    if !crate::valid_name(&clean) {
+        return Err("Invalid folder name".into());
+    }
+    let id = crate::random_token()[..12].to_string();
+    let (tx, rx) = oneshot::channel();
+    pending_json().lock().unwrap().insert(id.clone(), tx);
+    crate::outbox::push_event(format!(
+        "pfs {id}\tmkdir\t{}\t{}\t{}",
+        tree.replace(['\t', '\r', '\n'], ""),
+        parent_doc.replace(['\t', '\r', '\n'], ""),
+        clean.replace(['\t', '\r', '\n'], "")
+    ));
+    match tokio::time::timeout(Duration::from_secs(12), rx).await {
+        Ok(Ok(res)) => res,
+        _ => {
+            pending_json().lock().unwrap().remove(&id);
+            Err("Phone did not respond".into())
+        }
+    }
+}
+
+pub async fn request_rename(tree: &str, doc: &str, new_name: &str) -> Result<String, String> {
+    if !crate::outbox::has_listener() {
+        return Err("Phone is not connected".into());
+    }
+    let clean = clean_filename(new_name);
+    if !crate::valid_name(&clean) {
+        return Err("Invalid name".into());
+    }
+    let id = crate::random_token()[..12].to_string();
+    let (tx, rx) = oneshot::channel();
+    pending_json().lock().unwrap().insert(id.clone(), tx);
+    crate::outbox::push_event(format!(
+        "pfs {id}\trename\t{}\t{}\t{}",
+        tree.replace(['\t', '\r', '\n'], ""),
+        doc.replace(['\t', '\r', '\n'], ""),
+        clean.replace(['\t', '\r', '\n'], "")
+    ));
+    match tokio::time::timeout(Duration::from_secs(12), rx).await {
+        Ok(Ok(res)) => res,
+        _ => {
+            pending_json().lock().unwrap().remove(&id);
+            Err("Phone did not respond".into())
+        }
+    }
+}
+
+pub async fn request_delete(tree: &str, doc: &str) -> Result<String, String> {
+    if !crate::outbox::has_listener() {
+        return Err("Phone is not connected".into());
+    }
+    let id = crate::random_token()[..12].to_string();
+    let (tx, rx) = oneshot::channel();
+    pending_json().lock().unwrap().insert(id.clone(), tx);
+    crate::outbox::push_event(format!(
+        "pfs {id}\tdelete\t{}\t{}",
+        tree.replace(['\t', '\r', '\n'], ""),
+        doc.replace(['\t', '\r', '\n'], "")
+    ));
+    match tokio::time::timeout(Duration::from_secs(20), rx).await {
+        Ok(Ok(res)) => res,
+        _ => {
+            pending_json().lock().unwrap().remove(&id);
+            Err("Phone did not respond".into())
+        }
+    }
+}
+
+#[derive(Deserialize)]
+pub struct PutQ {
+    pub tree: String,
+    #[serde(default)]
+    pub doc: String,
+    pub name: String,
+    #[serde(default)]
+    pub overwrite: String,
+}
+
+/// Uploads a file from the PC panel straight into an Editor-enabled phone folder (`POST /api/phone/put`).
+pub async fn api_put(Query(q): Query<PutQ>, body: Body) -> Response {
+    let clean = clean_filename(&q.name);
+    if !crate::valid_name(&clean) {
+        return (StatusCode::BAD_REQUEST, "Invalid filename").into_response();
+    }
+    let dir = preview_dir().join("up");
+    if fs::create_dir_all(&dir).is_err() {
+        return (StatusCode::INTERNAL_SERVER_ERROR, "Could not create temp folder").into_response();
+    }
+    let tmp = dir.join(format!("{}-{clean}", &crate::random_token()[..10]));
+    if let Err(e) = stream_to_file(&tmp, body, None).await {
+        let _ = fs::remove_file(&tmp);
+        return (StatusCode::BAD_REQUEST, e).into_response();
+    }
+    match request_put_path(&q.tree, &q.doc, &clean, tmp, q.overwrite == "1", true).await {
+        Ok(raw) => ([(header::CONTENT_TYPE, "application/json")], raw).into_response(),
+        Err(e) if e.contains("Read-only") || e.contains("Viewer") => (StatusCode::FORBIDDEN, e).into_response(),
+        Err(e) => (StatusCode::BAD_GATEWAY, e).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct MutNameReq {
+    pub tree: String,
+    #[serde(default)]
+    pub doc: String,
+    pub name: String,
+}
+
+pub async fn api_mkdir(Json(r): Json<MutNameReq>) -> Response {
+    match request_mkdir(&r.tree, &r.doc, &r.name).await {
+        Ok(raw) => ([(header::CONTENT_TYPE, "application/json")], raw).into_response(),
+        Err(e) if e.contains("Read-only") || e.contains("Viewer") => (StatusCode::FORBIDDEN, e).into_response(),
+        Err(e) => (StatusCode::BAD_GATEWAY, e).into_response(),
+    }
+}
+
+pub async fn api_rename(Json(r): Json<MutNameReq>) -> Response {
+    match request_rename(&r.tree, &r.doc, &r.name).await {
+        Ok(raw) => ([(header::CONTENT_TYPE, "application/json")], raw).into_response(),
+        Err(e) if e.contains("Read-only") || e.contains("Viewer") => (StatusCode::FORBIDDEN, e).into_response(),
+        Err(e) => (StatusCode::BAD_GATEWAY, e).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct DelReq {
+    pub tree: String,
+    pub doc: String,
+}
+
+pub async fn api_delete(Json(r): Json<DelReq>) -> Response {
+    match request_delete(&r.tree, &r.doc).await {
+        Ok(raw) => ([(header::CONTENT_TYPE, "application/json")], raw).into_response(),
+        Err(e) if e.contains("Read-only") || e.contains("Viewer") => (StatusCode::FORBIDDEN, e).into_response(),
+        Err(e) => (StatusCode::BAD_GATEWAY, e).into_response(),
     }
 }
 

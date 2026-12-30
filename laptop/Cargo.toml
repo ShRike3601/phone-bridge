@@ -1,6 +1,6 @@
 [package]
 name = "phone-bridge"
-version = "1.5.5"
+version = "1.6.0"
 edition = "2021"
 
 [dependencies]
@@ -23,7 +23,7 @@ mdns-sd = "0.13"
 if-addrs = "0.13"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "bmp"] }
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_UI_Shell"] }
-windows = { version = "0.62", features = ["Devices_WiFiDirect", "Devices_Enumeration", "Security_Credentials", "Foundation", "Foundation_Collections", "UI_Notifications", "Data_Xml_Dom", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_UI_Controls", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "ApplicationModel", "ApplicationModel_Activation"] } # Wi-Fi Direct group (WinRT); tray icon + WebView2 panel (Win32); phone-notification toasts
+windows = { version = "0.62", features = ["Devices_WiFiDirect", "Devices_Enumeration", "Security_Credentials", "Foundation", "Foundation_Collections", "UI_Notifications", "Data_Xml_Dom", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_UI_Controls", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_Storage_CloudFilters", "Win32_Storage_FileSystem", "Win32_Security", "Win32_System_IO", "Win32_System_CorrelationVector", "Win32_Networking_WinHttp", "Services_Store", "ApplicationModel", "ApplicationModel_Activation"] } # Wi-Fi Direct, tray, WebView2, toasts, Cloud Files Explorer sync, WinHTTP feedback, native Store review
 webview2-com = "0.39"
 trash = "5" # delete = move to Recycle Bin, never permanent
 

@@ -382,6 +382,7 @@
   <a href="#phones" data-page="phones" title="Phones"><svg viewBox="0 0 20 20"><rect x="5.5" y="2.5" width="9" height="15" rx="2"/><path d="M9 14.5h2"/></svg><span class="lbl">Phones</span></a>
   <a href="#folders" data-page="folders" title="Shared folders"><svg viewBox="0 0 20 20"><path d="M2.5 6a1.5 1.5 0 0 1 1.5-1.5h3.5l2 2H16A1.5 1.5 0 0 1 17.5 8v6.5A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5z"/></svg><span class="lbl">Shared folders</span></a>
   <div class="grow"></div>
+  <button id="nav-feedback" title="Feedback & Reviews" style="display:flex;align-items:center;gap:12px;height:40px;padding:0 11px;border:0;border-radius:11px;background:transparent;color:var(--sub);font:inherit;font-size:13px;font-weight:800;cursor:pointer;text-align:left;width:100%"><svg viewBox="0 0 20 20" style="width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round"><path d="M3 4.5h14v9.5H8.5L4.5 17v-3H3z"/></svg><span class="lbl">Feedback</span></button>
   <a href="#settings" data-page="settings" title="Settings"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6"/><path d="M8.6 2.7h2.8l.4 1.8a5.6 5.6 0 0 1 1.4.8l1.7-.6 1.4 2.4-1.3 1.2c.1.5.1 1.1 0 1.6l1.3 1.2-1.4 2.4-1.7-.6a5.6 5.6 0 0 1-1.4.8l-.4 1.8H8.6l-.4-1.8a5.6 5.6 0 0 1-1.4-.8l-1.7.6-1.4-2.4L5 10.8a5.6 5.6 0 0 1 0-1.6L3.7 8l1.4-2.4 1.7.6a5.6 5.6 0 0 1 1.4-.8z"/></svg><span class="lbl">Settings</span></a>
   <div class="ver" id="ver"></div>
 </nav>
@@ -400,6 +401,12 @@
       <div style="flex:1;min-width:0"><strong id="upd-title">Android app update available</strong> — <span id="upd-sub">Core features still work; update your phone app for Phone files thumbnails, previews, and Camera &amp; Mic.</span></div>
       <button class="btn yellow sm" id="upd-btn">Get update (QR)</button>
       <button class="icon-btn" id="upd-dismiss" title="Dismiss">×</button>
+    </div>
+    <div class="update-banner" id="fb-banner" hidden style="border-color:var(--mint);background:#101c14">
+      <div style="flex:1;min-width:0"><strong>Enjoying Phone Bridge Link?</strong> — Leave a quick rating on Microsoft Store or send a bug report / feature idea directly from this app.</div>
+      <button class="btn yellow sm" id="fb-banner-rate">Rate app</button>
+      <button class="btn sky sm" id="fb-banner-ticket">Send feedback</button>
+      <button class="icon-btn" id="fb-banner-dismiss" title="Dismiss">×</button>
     </div>
     <div class="grid-2">
       <div class="col">
@@ -467,6 +474,10 @@
           <button id="pfs-mode-grid" class="on" title="Grid view"><svg viewBox="0 0 20 20"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg></button>
           <button id="pfs-mode-list" title="List view"><svg viewBox="0 0 20 20"><path d="M4 5.5h12M4 10h12M4 14.5h12"/></svg></button>
         </div>
+        <button class="btn sm" id="pfs-explorer" title="Open phone in Windows File Explorer"><svg viewBox="0 0 20 20"><path d="M2.5 6a1.5 1.5 0 0 1 1.5-1.5h3.5l2 2H16A1.5 1.5 0 0 1 17.5 8v6.5A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5z"/></svg>Explorer</button>
+        <button class="btn sm" id="pfs-mkdir" hidden title="New folder on phone">+ Folder</button>
+        <button class="btn mint sm" id="pfs-upbtn" hidden title="Upload files to this phone folder">Upload</button>
+        <input type="file" id="pfs-upload" multiple hidden>
         <button class="btn sm" id="pfs-selall" title="Select all files"><svg viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" rx="2.5"/><path d="M6.5 10l2.3 2.3 4.7-4.7"/></svg></button>
         <button class="btn sky sm" id="pfs-refresh" title="Refresh"><svg viewBox="0 0 20 20"><path d="M16 10a6 6 0 1 1-1.8-4.2L16 7.5M16 3v4.5h-4.5"/></svg></button>
       </div>
@@ -474,13 +485,18 @@
     <div class="card grow-card" style="display:flex;flex-direction:column;min-height:0;flex:1">
       <div class="pfs-bar">
         <div class="crumbs" id="pfs-crumbs"><button class="on">Phone</button></div>
-        <label class="ro-wrap" style="font-size:11px"><input type="checkbox" id="pfs-hidden">Hidden</label>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="badge" id="pfs-mode-pill" hidden></span>
+          <label class="ro-wrap" style="font-size:11px"><input type="checkbox" id="pfs-hidden">Hidden</label>
+        </div>
       </div>
       <div class="scroll-y" id="pfs-list"></div>
     </div>
     <div class="sel-bar" id="pfs-selbar" hidden>
       <strong id="pfs-selcount">0 selected</strong>
       <button class="btn mint sm" id="pfs-selsave">Save to PC</button>
+      <button class="btn sm" id="pfs-selrename" hidden>Rename</button>
+      <button class="btn danger sm" id="pfs-seldel" hidden>Delete</button>
       <button class="btn sm" id="pfs-selclear">Clear</button>
     </div>
   </section>
@@ -573,6 +589,12 @@
       <button class="btn yellow sm" id="upd-btn">Get update (QR)</button>
       <button class="icon-btn" id="upd-dismiss" title="Dismiss">×</button>
     </div>
+    <div class="update-banner" id="fb-banner" hidden style="border-color:var(--mint);background:#101c14">
+      <div style="flex:1;min-width:0"><strong>Enjoying Phone Bridge Link?</strong> — Leave a quick rating on Microsoft Store or send a bug report / feature idea directly from this app.</div>
+      <button class="btn yellow sm" id="fb-banner-rate">Rate app</button>
+      <button class="btn sky sm" id="fb-banner-ticket">Send feedback</button>
+      <button class="icon-btn" id="fb-banner-dismiss" title="Dismiss">×</button>
+    </div>
     <div class="grid-2">
       <div class="card grow-card"><div class="card-head"><h3><span class="dot yellow"></span>Recent files (in memory only)</h3></div><div class="rows" id="tx-list"></div></div>
       <div class="col">
@@ -607,6 +629,12 @@
       <button class="btn yellow sm" id="upd-btn">Get update (QR)</button>
       <button class="icon-btn" id="upd-dismiss" title="Dismiss">×</button>
     </div>
+    <div class="update-banner" id="fb-banner" hidden style="border-color:var(--mint);background:#101c14">
+      <div style="flex:1;min-width:0"><strong>Enjoying Phone Bridge Link?</strong> — Leave a quick rating on Microsoft Store or send a bug report / feature idea directly from this app.</div>
+      <button class="btn yellow sm" id="fb-banner-rate">Rate app</button>
+      <button class="btn sky sm" id="fb-banner-ticket">Send feedback</button>
+      <button class="icon-btn" id="fb-banner-dismiss" title="Dismiss">×</button>
+    </div>
     <div class="grid-2">
       <div class="card grow-card"><div class="card-head"><h3><span class="dot mint"></span>Paired Android phones</h3></div><div class="rows" id="phone-list"></div></div>
       <div class="col">
@@ -629,6 +657,12 @@
       <div style="flex:1;min-width:0"><strong id="upd-title">Android app update available</strong> — <span id="upd-sub">Core features still work; update your phone app for Phone files thumbnails, previews, and Camera &amp; Mic.</span></div>
       <button class="btn yellow sm" id="upd-btn">Get update (QR)</button>
       <button class="icon-btn" id="upd-dismiss" title="Dismiss">×</button>
+    </div>
+    <div class="update-banner" id="fb-banner" hidden style="border-color:var(--mint);background:#101c14">
+      <div style="flex:1;min-width:0"><strong>Enjoying Phone Bridge Link?</strong> — Leave a quick rating on Microsoft Store or send a bug report / feature idea directly from this app.</div>
+      <button class="btn yellow sm" id="fb-banner-rate">Rate app</button>
+      <button class="btn sky sm" id="fb-banner-ticket">Send feedback</button>
+      <button class="icon-btn" id="fb-banner-dismiss" title="Dismiss">×</button>
     </div>
     <div class="grid-2">
       <div class="card grow-card"><div class="card-head"><h3><span class="dot sky"></span>Folders visible to your phone</h3></div><div class="rows" id="folder-list"></div></div>
@@ -665,6 +699,12 @@
             <button class="btn sm" id="fw-check">Check</button>
             <button class="btn sm" id="fw-fix">Fix</button>
           </div>
+          <div class="row">
+            <span class="tile sky"><svg viewBox="0 0 20 20"><path d="M2.5 6a1.5 1.5 0 0 1 1.5-1.5h3.5l2 2H16A1.5 1.5 0 0 1 17.5 8v6.5A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5z"/></svg></span>
+            <div class="grow"><div class="t">Show phone in File Explorer</div><div class="s" id="exp-s">Pins your phone above This PC using Windows Cloud Files</div></div>
+            <button class="btn sm" id="exp-open">Open</button>
+            <label class="switch"><input type="checkbox" id="exp-on"><span></span></label>
+          </div>
           <div class="row" id="ts-row">
             <span class="tile pink"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M2.5 10h15M10 2.5c2.2 2.2 2.2 12.8 0 15M10 2.5c-2.2 2.2-2.2 12.8 0 15"/></svg></span>
             <div class="grow"><div class="t">Tailscale only when away</div><div class="s" id="ts-s"></div></div>
@@ -685,6 +725,19 @@
             <span class="tile yellow"><svg viewBox="0 0 20 20"><path d="M5 3h7l3 3v11H5z"/><path d="M12 3v3h3"/></svg></span>
             <div class="grow"><div class="t">App data folder</div><div class="s">Config, keys &amp; logs</div></div>
             <button class="btn sm" id="set-open-data">Open</button>
+          </div>
+        </div>
+        <div class="card rows">
+          <div class="card-head"><h3><span class="dot yellow"></span>Feedback &amp; reviews</h3></div>
+          <div class="row">
+            <span class="tile yellow"><svg viewBox="0 0 20 20"><path d="M10 2.5l2.3 4.7 5.2.8-3.8 3.6.9 5.2-4.6-2.4-4.6 2.4.9-5.2-3.8-3.6 5.2-.8z"/></svg></span>
+            <div class="grow"><div class="t">Rate on Microsoft Store</div><div class="s">Opens the native review popup inside this window</div></div>
+            <button class="btn yellow sm" id="set-rate">Rate app</button>
+          </div>
+          <div class="row">
+            <span class="tile sky"><svg viewBox="0 0 20 20"><path d="M3 4.5h14v9.5H8.5L4.5 17v-3H3z"/></svg></span>
+            <div class="grow"><div class="t">Report a bug or suggest a feature</div><div class="s">Sent only when you click Send — zero automatic telemetry</div></div>
+            <button class="btn sky sm" id="set-feedback">Write</button>
           </div>
         </div>
         <div class="card rows">
@@ -731,6 +784,27 @@
 <dialog id="pair-dlg"><div class="dlg" id="pair-body"></div></dialog>
 <dialog id="confirm-dlg"><div class="dlg"><h3 id="confirm-h"></h3><p id="confirm-p"></p><div class="foot"><button class="btn" id="confirm-no">Cancel</button><button class="btn primary" id="confirm-yes"></button></div></div></dialog>
 <dialog id="rename-dlg"><form class="dlg" method="dialog" id="rename-form"><h3 id="rename-h">Rename phone</h3><p id="rename-p"></p><input class="field" id="rename-input" maxlength="40" placeholder="e.g. Work Oppo"><div class="foot"><button type="button" class="btn" id="rename-cancel">Cancel</button><button type="submit" class="btn mint">Save</button></div></form></dialog>
+<dialog id="feedback-dlg"><form class="dlg" method="dialog" id="feedback-form" style="max-width:480px;text-align:left">
+  <h3>Send feedback</h3>
+  <p style="margin-bottom:12px">Bug reports, feature requests, and suggestions go straight to the developer’s review queue. Nothing is ever sent automatically.</p>
+  <div class="btn-row" id="fb-kinds" style="margin-bottom:12px">
+    <button type="button" class="btn sm sky" data-k="bug">Bug report</button>
+    <button type="button" class="btn sm" data-k="feature-request">Feature request</button>
+    <button type="button" class="btn sm" data-k="suggestion">Suggestion</button>
+  </div>
+  <input class="field" id="fb-title" maxlength="120" placeholder="Short summary (e.g. Explorer sync paused)" style="margin-bottom:9px;width:100%">
+  <textarea class="field" id="fb-msg" rows="5" maxlength="4000" placeholder="Describe what happened or what you'd love added…" style="width:100%;resize:vertical;padding:10px 12px;font-family:inherit;line-height:1.45"></textarea>
+  <input class="field" id="fb-email" maxlength="120" placeholder="Optional reply email (leave blank to stay anonymous)" style="margin-top:9px;width:100%">
+  <label class="ro-wrap" style="margin-top:10px;font-size:11.5px;color:var(--sub)"><input type="checkbox" id="fb-diag" checked>Attach basic diagnostics (app version, link type, Android version — never filenames or logs)</label>
+  <div id="fb-result" hidden style="margin-top:12px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:12px"></div>
+  <div class="foot" style="justify-content:space-between;margin-top:14px">
+    <button type="button" class="btn yellow sm" id="fb-store-btn">Rate on Store</button>
+    <div class="btn-row">
+      <button type="button" class="btn sm" id="fb-cancel">Close</button>
+      <button type="submit" class="btn mint sm" id="fb-send">Send ticket</button>
+    </div>
+  </div>
+</form></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="drop">Drop files to send them to your phone</div>
 
@@ -981,7 +1055,7 @@ function makeIconTile(name, isDir, sizeClass) {
 }
 
 async function pfsRefresh() {
-  const list = $('pfs-list'); list.replaceChildren(); pfsSel.clear(); pfsUpdateSelBar(); pfsDrawCrumbs();
+  const list = $('pfs-list'); list.replaceChildren(); pfsSel.clear(); pfsUpdateSelBar(); pfsUpdateModeUi(); pfsDrawCrumbs();
   if (!S?.on || !S?.connected) { list.append(el('div', 'empty', 'Connect your Android phone to browse its shared folders.')); return; }
   list.append(el('div', 'empty', 'Loading from phone…'));
   try {
@@ -990,11 +1064,30 @@ async function pfsRefresh() {
   } catch (e) { list.replaceChildren(el('div', 'empty', e.message || 'Could not load folders.')); }
 }
 
+function pfsCurrentMode() {
+  return pfsStack.length ? (pfsStack.at(-1).mode || 'viewer') : null;
+}
+
 function pfsUpdateSelBar() {
   const n = pfsSel.size;
+  const isEd = pfsCurrentMode() === 'editor';
   $('pfs-selbar').hidden = n === 0;
   $('pfs-selcount').textContent = n + ' selected';
+  $('pfs-selrename').hidden = !(isEd && n === 1);
+  $('pfs-seldel').hidden = !isEd;
   $('pfs-list').classList.toggle('has-sel', n > 0);
+}
+
+function pfsUpdateModeUi() {
+  const mode = pfsCurrentMode();
+  const isEd = mode === 'editor';
+  $('pfs-mkdir').hidden = !isEd;
+  $('pfs-upbtn').hidden = !isEd;
+  const pill = $('pfs-mode-pill');
+  if (!mode) { pill.hidden = true; return; }
+  pill.hidden = false;
+  pill.className = 'badge ' + (isEd ? 'mint' : 'sky');
+  pill.textContent = isEd ? 'Editor · Read & Write' : 'Viewer · Read-only';
 }
 
 function toggleSel(id) {
@@ -1055,7 +1148,12 @@ function pfsRender() {
         card.append(chk);
       }
       card.append(el('div', 'gn', item.name));
-      if (!isDir) card.append(el('div', 'gs', b.blocked ? 'Blocked' : fmtBytes(item.size)));
+      if (!pfsStack.length) {
+        const badges = el('div', 'btn-row'); badges.style.cssText = 'justify-content:center;gap:4px;margin-top:2px';
+        if (item.kind === 'all') badges.append(el('span', 'badge yellow', 'All files'));
+        badges.append(el('span', 'badge ' + (item.mode === 'editor' ? 'mint' : 'sky'), item.mode === 'editor' ? 'Editor' : 'Viewer'));
+        card.append(badges);
+      } else if (!isDir) card.append(el('div', 'gs', b.blocked ? 'Blocked' : fmtBytes(item.size)));
       card.title = isDir ? item.name : (item.name + ' — Double-click to open on PC · Space to quick preview');
       card.onclick = e => {
         if (e.ctrlKey && !isDir) return toggleSel(item.id);
@@ -1083,7 +1181,10 @@ function pfsRender() {
       const txt = el('div', 'grow'); txt.append(el('div', 't', item.name));
       if (!isDir) txt.append(el('div', 's', fmtBytes(item.size) + (b.blocked ? ' · Blocked executable' : (item.modified ? ' · ' + day(item.modified / 1000) : ''))));
       row.append(tile, txt);
-      if (b.blocked) row.append(el('span', 'badge coral', 'Blocked'));
+      if (!pfsStack.length) {
+        if (item.kind === 'all') row.append(el('span', 'badge yellow', 'All files'));
+        row.append(el('span', 'badge ' + (item.mode === 'editor' ? 'mint' : 'sky'), item.mode === 'editor' ? 'Editor' : 'Viewer'));
+      } else if (b.blocked) row.append(el('span', 'badge coral', 'Blocked'));
       else if (!isDir) {
         const pv = el('button', 'icon-btn edit'); pv.title = 'Quick preview';
         pv.innerHTML = '<svg viewBox="0 0 20 20"><path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z"/><circle cx="10" cy="10" r="2.2"/></svg>';
@@ -1104,7 +1205,8 @@ function pfsRender() {
 }
 
 function pfsOpenDir(item) {
-  pfsStack.push({ label: item.name, tree: item.tree || item.treeUri || '', doc: item.id || item.doc || '' });
+  const parentMode = pfsStack.length ? (pfsStack.at(-1).mode || 'viewer') : 'viewer';
+  pfsStack.push({ label: item.name, tree: item.tree || item.treeUri || '', doc: item.id || item.doc || '', mode: item.mode || parentMode });
   $('pfs-search').value = '';
   pfsRefresh();
 }
@@ -1321,6 +1423,60 @@ $('pfs-size').oninput = e => {
 $('pfs-mode-grid').onclick = () => { pfsGrid = true; localStorage.setItem('pb_pfs_view', 'grid'); applyViewMode(); pfsRender(); };
 $('pfs-mode-list').onclick = () => { pfsGrid = false; localStorage.setItem('pb_pfs_view', 'list'); applyViewMode(); pfsRender(); };
 $('pfs-refresh').onclick = pfsRefresh;
+$('pfs-explorer').onclick = () => api('explorer/open', '').then(() => toast('Opened in File Explorer'), e => toast(e.message));
+$('pfs-mkdir').onclick = async () => {
+  const cur = pfsStack.at(-1); if (!cur || cur.mode !== 'editor') return;
+  const name = prompt('New folder name on phone:');
+  if (!name || !name.trim()) return;
+  try { await apiJson('phone/mkdir', { tree: cur.tree, doc: cur.doc || '', name: name.trim() }); toast('Folder created'); pfsRefresh(); }
+  catch (e) { toast(e.message || 'Could not create folder'); }
+};
+$('pfs-upbtn').onclick = () => $('pfs-upload').click();
+$('pfs-upload').onchange = async e => {
+  const cur = pfsStack.at(-1); const files = [...e.target.files]; e.target.value = '';
+  if (!cur || cur.mode !== 'editor' || !files.length) return;
+  let ok = 0; xfManual = true;
+  for (const [i, f] of files.entries()) {
+    const t0 = performance.now();
+    drawXfer({ title: `Uploading ${i + 1} of ${files.length} to phone folder`, name: f.name, sub: cur.label, done: 0, total: f.size || 0, speed: 0, eta: null, dir: 'up' });
+    const good = await new Promise(resolve => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', 'api/phone/put?tree=' + encodeURIComponent(cur.tree) + '&doc=' + encodeURIComponent(cur.doc || '') + '&name=' + encodeURIComponent(f.name) + '&overwrite=0');
+      xhr.upload.onprogress = ev => {
+        const elapsed = Math.max(0.05, (performance.now() - t0) / 1000);
+        const speed = Math.round(ev.loaded / elapsed);
+        const eta = ev.lengthComputable && speed > 0 ? Math.ceil((ev.total - ev.loaded) / speed) : null;
+        drawXfer({ title: `Uploading ${i + 1} of ${files.length} to phone folder`, name: f.name, sub: cur.label, done: ev.loaded, total: ev.lengthComputable ? ev.total : f.size, speed, eta, dir: 'up' });
+      };
+      xhr.onload = () => resolve(xhr.status >= 200 && xhr.status < 300);
+      xhr.onerror = () => resolve(false);
+      xhr.send(f);
+    });
+    if (good) ok++;
+  }
+  closeXfer();
+  toast(ok === files.length ? `Uploaded ${ok} file(s)` : `${files.length - ok} upload(s) failed`);
+  pfsRefresh(); load();
+};
+$('pfs-selrename').onclick = async () => {
+  const cur = pfsStack.at(-1); if (!cur || cur.mode !== 'editor' || pfsSel.size !== 1) return;
+  const id = [...pfsSel][0]; const it = pfsItems.find(x => x.id === id); if (!it) return;
+  const next = prompt('Rename "' + it.name + '" to:', it.name);
+  if (!next || !next.trim() || next.trim() === it.name) return;
+  try { await apiJson('phone/file-rename', { tree: cur.tree, doc: it.id, name: next.trim() }); toast('Renamed'); pfsRefresh(); }
+  catch (e) { toast(e.message || 'Rename failed'); }
+};
+$('pfs-seldel').onclick = async () => {
+  const cur = pfsStack.at(-1); if (!cur || cur.mode !== 'editor' || !pfsSel.size) return;
+  const targets = pfsItems.filter(x => pfsSel.has(x.id));
+  if (!await confirmBox('Delete ' + targets.length + ' item(s) from phone?', 'This removes them from your phone immediately.', 'Delete')) return;
+  let ok = 0;
+  for (const it of targets) {
+    try { await apiJson('phone/delete', { tree: cur.tree, doc: it.id }); ok++; } catch (e) {}
+  }
+  toast(`Deleted ${ok} of ${targets.length}`);
+  pfsRefresh();
+};
 $('upd-btn').onclick = () => showApk();
 $('upd-dismiss').onclick = () => { updDismissed = true; $('upd-banner').hidden = true; };
 function pfsDrawCrumbs() {
@@ -1373,6 +1529,12 @@ async function load() {
   $('act-screen').setAttribute('aria-disabled', String(!S.sharing)); $('act-screen-s').textContent = S.sharing ? 'Show live screen' : 'Start on phone first';
   const T = S.tailscale; $('ts-row').hidden = !T.installed; $('ts').checked = T.onDemand; $('ts-now').hidden = !T.onDemand || T.running;
   $('ts-s').textContent = !T.onDemand ? 'Runs continuously' : (T.running ? 'Running (phone away)' : 'Starts when away');
+  if (S.explorer) {
+    $('exp-on').checked = !!S.explorer.enabled;
+    $('exp-s').textContent = S.explorer.enabled ? ('Pinned as "' + (S.explorer.label || 'Phone Bridge Link') + '" · ' + (S.explorer.connected ? 'Cloud Files active' : 'Folder ready')) : 'Disabled';
+  }
+  const fbDoneCount = (S.transfers || []).filter(t => t.status === 'done').length;
+  $('fb-banner').hidden = !(fbDoneCount >= 3 && localStorage.getItem('pb_fb_dismissed') !== '1');
 
   // Camera & Mic
   const camOn = !!S.cam?.active;
@@ -1529,6 +1691,73 @@ $('tx-clear').onclick = async () => {
   try { await api('transfers/clear', ''); toast('Transfer list cleared (files kept on disk)'); load(); } catch (e) { toast('Could not clear list'); }
 };
 $('set-open-dl').onclick = () => api('open-dir', 'downloads'); $('set-open-data').onclick = () => api('open-dir', 'data');
+$('exp-open').onclick = () => api('explorer/open', '').then(() => toast('Opened in File Explorer'), e => toast(e.message));
+$('exp-on').onchange = async e => {
+  try { await api('explorer', e.target.checked ? '1' : '0'); toast(e.target.checked ? 'Pinned to File Explorer' : 'Removed from File Explorer'); load(); }
+  catch (err) { toast(err.message || 'Could not toggle Explorer sync'); load(); }
+};
+let fbKind = 'bug';
+function setFbKind(k) {
+  fbKind = k;
+  for (const b of $('fb-kinds').querySelectorAll('button')) {
+    b.className = 'btn sm' + (b.dataset.k === k ? ' sky' : '');
+  }
+}
+for (const b of $('fb-kinds').querySelectorAll('button')) b.onclick = () => setFbKind(b.dataset.k);
+function openFeedback(kind = 'bug') {
+  setFbKind(kind);
+  $('fb-result').hidden = true;
+  $('fb-send').disabled = false;
+  $('feedback-dlg').showModal();
+  setTimeout(() => $('fb-title').focus(), 20);
+}
+async function rateApp() {
+  try {
+    const r = await api('review/store', '');
+    toast(r?.ok ? 'Store review opened' : (r?.reason || 'Available in the Microsoft Store build'));
+  } catch (e) { toast(e.message || 'Could not open Store rating'); }
+}
+$('nav-feedback').onclick = () => openFeedback('bug');
+$('set-feedback').onclick = () => openFeedback('bug');
+$('fb-banner-ticket').onclick = () => openFeedback('suggestion');
+$('set-rate').onclick = rateApp;
+$('fb-store-btn').onclick = rateApp;
+$('fb-banner-rate').onclick = rateApp;
+$('fb-banner-dismiss').onclick = () => { localStorage.setItem('pb_fb_dismissed', '1'); $('fb-banner').hidden = true; };
+$('fb-cancel').onclick = () => $('feedback-dlg').close();
+$('feedback-form').onsubmit = async e => {
+  e.preventDefault();
+  const msg = $('fb-msg').value.trim();
+  if (msg.length < 8) { toast('Please write at least 8 characters'); return; }
+  $('fb-send').disabled = true;
+  const box = $('fb-result'); box.hidden = false; box.textContent = 'Sending…';
+  try {
+    const r = await apiJson('feedback/submit', {
+      kind: fbKind,
+      title: $('fb-title').value.trim(),
+      message: msg,
+      email: $('fb-email').value.trim(),
+      includeDiagnostics: $('fb-diag').checked,
+    });
+    if (r.sent) {
+      box.style.borderColor = 'var(--mint)';
+      box.textContent = r.message + (r.ticket ? ' Ticket ' + r.ticket + '.' : '');
+      $('fb-title').value = ''; $('fb-msg').value = '';
+    } else {
+      box.style.borderColor = 'var(--yellow)';
+      box.replaceChildren(el('div', null, r.message || 'Could not send right now.'));
+      if (r.report) {
+        const cp = el('button', 'btn sm yellow', 'Copy report'); cp.type = 'button'; cp.style.marginTop = '8px';
+        cp.onclick = async () => { try { await navigator.clipboard.writeText(r.report); toast('Report copied'); } catch (err) {} };
+        box.append(cp);
+      }
+    }
+  } catch (err) {
+    box.style.borderColor = 'var(--coral)';
+    box.textContent = err.message || 'Failed to send';
+  }
+  $('fb-send').disabled = false;
+};
 
 $('mic-toggle').onclick = () => api('mic/control', S?.mic?.active ? 'stop' : 'start').then(() => setTimeout(load, 400), () => toast('Phone not connected'));
 $('mic-mon').onchange = e => api('mic/monitor', e.target.checked ? '1' : '0');

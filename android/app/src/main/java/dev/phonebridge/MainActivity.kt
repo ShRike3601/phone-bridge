@@ -198,7 +198,8 @@ class MainActivity : Activity() {
     /** With the lock on, the app hides its content until fingerprint/face/PIN succeeds; re-locks after a minute away. */
     override fun onResume() {
         super.onResume()
-        redrawHome() // share state may have changed while away
+        if (screen == "settings") go("settings", animate = false)
+        else redrawHome() // share state may have changed while away
         val lock = prefs.getBoolean("lock", false)
         // With the lock on, the Recents thumbnail and screenshots don't show the files either.
         if (lock) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
@@ -250,8 +251,10 @@ class MainActivity : Activity() {
         }
         if (req == reqPickFolder) {
             val u = data?.data ?: return
-            val label = PhoneShare.addTree(this, u)
-            toast("Shared \"$label\" with your PC")
+            val (label, mode) = PhoneShare.addTree(this, u, pendingPickMode)
+            val mTxt = if (mode == "editor") "Editor" else "Viewer"
+            toast("Shared \"$label\" ($mTxt)")
+            pendingPickMode = "viewer"
             go("settings")
             return
         }
@@ -287,7 +290,7 @@ class MainActivity : Activity() {
     internal fun paired() = prefs.contains("token_enc") || prefs.contains("token")
     internal fun on() = prefs.getBoolean("on", true)
     private fun api() = Api(prefs.getString("fp", "")!!, Vault.get(prefs), prefs.getInt("port", 0))
-    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+    internal fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
     /** Redraws for the pairing / on-off state: at start, after pairing or forgetting, and on bridge on/off. */
     internal fun refresh() {
@@ -532,9 +535,24 @@ class MainActivity : Activity() {
     private val reqSendFiles = 15
     private val reqCamPerm = 16
     private val reqMicPerm = 17
+    private var pendingPickMode = "viewer"
 
-    internal fun pickShareFolder() {
-        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), reqPickFolder)
+    internal fun pickShareFolder(mode: String = "viewer") {
+        pendingPickMode = if (mode == "editor") "editor" else "viewer"
+        var flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+        if (pendingPickMode == "editor") flags = flags or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(flags), reqPickFolder)
+    }
+
+    internal fun openAllFilesPermission() {
+        val i = if (Build.VERSION.SDK_INT >= 30) {
+            Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))
+        } else {
+            Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        }
+        runCatching { startActivity(i) }.onFailure {
+            runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+        }
     }
 
     internal fun pickFilesToSend() {
@@ -630,6 +648,9 @@ class MainActivity : Activity() {
         }
         // Try USB tunnel (127.0.0.1) first when plugged in (fails in ~1 ms when unplugged), then QR LAN/Tailscale hosts.
         val hosts = (listOf(Links.USB) + qrHosts).distinct()
+        val wdSsid = u.getQueryParameter("w")
+        val wdPass = u.getQueryParameter("k")
+        val wdBssid = u.getQueryParameter("b")
         lastError = null
         pairing = true
         redrawHome()
@@ -641,11 +662,27 @@ class MainActivity : Activity() {
                 var last: Exception = IOException("No address in the code")
                 for (h in hosts) {
                     try {
-                        val resp = api.conn(h, "/pair", "POST", body, timeout = 2500).inputStream.bufferedReader().use { it.readText() }
+                        val resp = api.conn(h, "/pair", "POST", body, timeout = 3500).inputStream.bufferedReader().use { it.readText() }
                         return@runCatching h to JSONObject(resp).getString("token")
                     } catch (e: Exception) {
                         android.util.Log.w("pb", "pair $h failed: $e")
                         last = e
+                    }
+                }
+                // Fallback: join the PC's offline Wi-Fi Direct network if the QR carried credentials.
+                if (WifiDirect.valid(wdSsid, wdPass) && WifiDirect.isWifiEnabled(this@MainActivity)) {
+                    runOnUiThread { toast("Trying Wi-Fi Direct…") }
+                    WifiDirect.save(prefs, wdSsid, wdPass, wdBssid)
+                    WifiDirect.resetCooldown()
+                    if (WifiDirect.join(this@MainActivity, prefs, waitMs = 20_000) != null) {
+                        try {
+                            val h = WifiDirect.host
+                            val resp = api.conn(h, "/pair", "POST", body, timeout = 5000).inputStream.bufferedReader().use { it.readText() }
+                            return@runCatching h to JSONObject(resp).getString("token")
+                        } catch (e: Exception) {
+                            android.util.Log.w("pb", "pair Wi-Fi Direct failed: $e")
+                            last = e
+                        }
                     }
                 }
                 throw IOException("Couldn't reach PC (${hosts.joinToString(", ")}): ${last.message ?: last}")

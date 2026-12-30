@@ -27,12 +27,14 @@ use tower::ServiceExt;
 
 pub const SERVICE_TYPE: &str = "_phonebridge._tcp.local.";
 pub const PAIR_SECONDS: u64 = 300;
-pub const LATEST_ANDROID_CODE: u32 = 15;
-pub const LATEST_ANDROID_VERSION: &str = "1.5.5";
+pub const LATEST_ANDROID_CODE: u32 = 16;
+pub const LATEST_ANDROID_VERSION: &str = "1.6.0";
 pub const ANDROID_APK_URL: &str = "https://github.com/ShRike3601/phone-bridge/releases/latest/download/PhoneBridgeLink.apk";
 
 pub mod cam;
 mod desk;
+pub mod explorer;
+pub mod feedback;
 pub mod mic;
 mod notes;
 mod outbox;
@@ -171,6 +173,8 @@ pub fn new_pairing() -> Result<(String, String), String> {
     let token = random_token();
     let pending = Pending { token_hash: hash(&token), expires: now() + PAIR_SECONDS };
     fs::write(state_dir().join("pending.json"), serde_json::to_string(&pending).unwrap()).map_err(|e| e.to_string())?;
+    // Let a brand-new phone pair over Wi-Fi Direct too if no router or hotspot LAN is reachable.
+    wifidirect::ensure_for_pairing();
     // The group address only answers once the phone has joined the group: that comes via `w`/`k` instead.
     let group = wifidirect::group_ipv4();
     let hosts: Vec<String> = local_ipv4s()?.into_iter().filter(|h| Some(h) != group.as_ref()).collect();
@@ -514,6 +518,12 @@ async fn status_update(axum::Extension(who): axum::Extension<Caller>, Json(mut s
     s.app_version_name = clean_label(&s.app_version_name, 24);
     s.battery = s.battery.map(|b| b.min(100));
     s.updated_at = now();
+    let display = device_display_name(&who.0);
+    if !display.is_empty() && display != "Phone" {
+        explorer::update_label(&display);
+    } else if !s.friendly_name.is_empty() {
+        explorer::update_label(&s.friendly_name);
+    }
     status_map().lock().unwrap().insert(who.0, s);
     StatusCode::NO_CONTENT
 }
@@ -580,6 +590,7 @@ pub async fn serve() -> Result<(), String> {
     std::thread::spawn(tailscale::watch);
     std::thread::spawn(|| { refresh_firewall_cache(); });
     pfs::clear_preview_cache();
+    explorer::start(tokio::runtime::Handle::current());
 
     let app = Router::new()
         .route("/roots", get(roots))
@@ -601,6 +612,7 @@ pub async fn serve() -> Result<(), String> {
         .route("/pfs/file", post(pfs::file_reply))
         .route("/pfs/raw", post(pfs::raw_reply))
         .route("/pfs/thumb", post(pfs::thumb_reply))
+        .route("/pfs/upload", get(pfs::upload_source))
         .route("/events", get(outbox::events))
         .route("/outbox", get(outbox::take))
         .route("/outbox/done", post(outbox::done))

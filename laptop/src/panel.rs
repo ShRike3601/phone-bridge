@@ -46,6 +46,42 @@ pub fn routes() -> Router {
         .route("/api/phone/preview-file/:token", get(crate::pfs::api_preview_file))
         .route("/api/phone/open", post(crate::pfs::api_open_cached))
         .route("/api/phone/thumb", get(crate::pfs::api_thumb))
+        .route("/api/phone/put", post(crate::pfs::api_put))
+        .route("/api/phone/mkdir", post(crate::pfs::api_mkdir))
+        .route("/api/phone/file-rename", post(crate::pfs::api_rename))
+        .route("/api/phone/delete", post(crate::pfs::api_delete))
+        .route("/api/explorer", get(|| async { Json(crate::explorer::status_json()) }).post(|on: String| async move {
+            match tokio::task::spawn_blocking(move || crate::explorer::set_enabled(on.trim() == "1")).await {
+                Ok(Ok(())) => Json(crate::explorer::status_json()).into_response(),
+                Ok(Err(e)) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+                Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+            }
+        }))
+        .route("/api/explorer/open", post(|| async {
+            match crate::explorer::open_in_explorer() {
+                Ok(()) => StatusCode::NO_CONTENT.into_response(),
+                Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+            }
+        }))
+        .route("/api/explorer/refresh", post(|| async {
+            tokio::task::spawn_blocking(crate::explorer::refresh_roots).await.ok();
+            StatusCode::NO_CONTENT
+        }))
+        .route("/api/review/store", post(|| async {
+            match tokio::task::spawn_blocking(crate::feedback::rate_in_store).await {
+                Ok(Ok(v)) => Json(v).into_response(),
+                Ok(Err(e)) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+                Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+            }
+        }))
+        .route("/api/feedback/info", get(|| async { Json(crate::feedback::info_json()) }))
+        .route("/api/feedback/submit", post(|Json(req): Json<crate::feedback::FeedbackReq>| async move {
+            match tokio::task::spawn_blocking(move || crate::feedback::submit(req)).await {
+                Ok(Ok(v)) => Json(v).into_response(),
+                Ok(Err(e)) => (StatusCode::BAD_REQUEST, e).into_response(),
+                Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+            }
+        }))
         .route("/api/transfers/active", get(|| async { Json(crate::transfers::active_list()) }))
         .route("/api/transfers/locate", post(transfer_locate))
         .route("/api/transfers/remove", post(transfer_remove))
@@ -193,6 +229,8 @@ async fn state() -> Json<serde_json::Value> {
             "devices": crate::mic::list_devices(),
         },
         "version": env!("CARGO_PKG_VERSION"),
+        "explorer": crate::explorer::status_json(),
+        "feedback": crate::feedback::info_json(),
     }))
 }
 
@@ -236,6 +274,7 @@ async fn rename(Json(body): Json<serde_json::Value>) -> StatusCode {
     if let Some(target) = crate::send_target() {
         if let Some(dev) = d.iter().find(|x| x.token_hash == target) {
             crate::tray::rename_if_online(dev.display_name());
+            crate::explorer::update_label(dev.display_name());
         }
     }
     StatusCode::NO_CONTENT
@@ -390,4 +429,12 @@ async fn firewall_fix() -> Json<serde_json::Value> {
     let ok = tokio::task::spawn_blocking(crate::firewall_wifi_direct).await.unwrap_or(false);
     crate::log(if ok { "Wi-Fi Direct firewall repaired from window" } else { "Wi-Fi Direct firewall repair declined or failed" });
     Json(json!({ "ok": ok }))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn routes_build_without_overlap() {
+        let _ = super::routes();
+    }
 }
